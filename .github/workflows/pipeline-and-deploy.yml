@@ -38,6 +38,7 @@ jobs:
       contents: write # 영속 state 브랜치 갱신
     outputs:
       snapshot_id: ${{ steps.build.outputs.snapshot_id }}
+      data_status: ${{ steps.build.outputs.data_status }}
     steps:
       - uses: actions/checkout@v4
 
@@ -73,26 +74,57 @@ jobs:
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          if [ -z "${FRED_API_KEY:-}" ]; then
+            echo "::warning title=FRED_API_KEY missing::Repository secret FRED_API_KEY is not set. FRED blocks the keyless CSV endpoint from CI runners; add a free FRED API key as a secret."
+          fi
           uv run --project pipeline python -m guri_pipeline.build \
             --mode public \
             --state-in state_repo/state \
             --state-out state_next \
             --out dist_public/data \
             --fail-if-all-failed
-          sid=$(python3 -c "import json;print(json.load(open('dist_public/data/latest.json'))['snapshot_id'])")
+          rc=$?
+          if [ $rc -eq 0 ]; then
+            status=fresh
+          elif [ $rc -eq 2 ]; then
+            # 모든 원천 실패: state 는 그대로 두고 마지막 정상 공개 자료로 앱만 배포
+            rm -rf dist_public/data state_next
+            mkdir -p dist_public
+            if [ -f state_repo/public_last_good/latest.json ]; then
+              cp -R state_repo/public_last_good dist_public/data
+              status=fallback
+            else
+              mkdir -p dist_public/data
+              status=missing
+            fi
+            echo "::warning title=Data collection failed::All sources failed; deploying the app with last known good public data (status=$status)."
+          else
+            exit $rc
+          fi
+          touch dist_public/data/.keep
+          sid=none
+          if [ -f dist_public/data/latest.json ]; then
+            sid=$(python3 -c "import json;print(json.load(open('dist_public/data/latest.json'))['snapshot_id'])")
+          fi
+          echo "data_status=$status" >> "$GITHUB_OUTPUT"
           echo "snapshot_id=$sid" >> "$GITHUB_OUTPUT"
+          echo "### Data: $status (snapshot $sid)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify public tree (AC-01)
         run: PYTHONPATH=pipeline/src python3 -m guri_pipeline.verify_public dist_public/data
 
       - name: Persist state (atomic replace after validation)
+        if: steps.build.outputs.data_status == 'fresh'
         env:
           SID: ${{ steps.build.outputs.snapshot_id }}
         run: |
           set -euo pipefail
-          rm -rf state_repo/state
+          rm -rf state_repo/state state_repo/public_last_good
           mv state_next state_repo/state
+          # 수집 전면 실패 시 재배포용 마지막 정상 공개 자료 (Allowlist 검증 통과본)
+          cp -R dist_public/data state_repo/public_last_good
+          rm -f state_repo/public_last_good/.keep
           cat > state_repo/README.md <<'MD'
           # pipeline-state
 
@@ -113,6 +145,7 @@ jobs:
         with:
           name: public-data
           path: dist_public/data
+          include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
 
@@ -148,13 +181,16 @@ jobs:
           path: web/dist/data
 
       - name: Verify deploy tree (AC-01, AC-20)
+        env:
+          DATA_STATUS: ${{ needs.collect_and_validate.outputs.data_status }}
         run: |
           set -euo pipefail
           PYTHONPATH=pipeline/src python3 -m guri_pipeline.verify_public web/dist/data
+          rm -f web/dist/data/.keep
           test -f web/dist/index.html
           test -f web/dist/sw.js
           test -f web/dist/manifest.webmanifest
-          test -f web/dist/data/latest.json
+          if [ "$DATA_STATUS" != "missing" ]; then test -f web/dist/data/latest.json; fi
           grep -q '"/guri-money-radar/"' web/dist/manifest.webmanifest
           grep -q '/guri-money-radar/assets/' web/dist/index.html
 
@@ -176,3 +212,18 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  data_status:
+    name: data_status
+    needs: [collect_and_validate, deploy_pages]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail loudly when public data could not be refreshed
+        env:
+          DATA_STATUS: ${{ needs.collect_and_validate.outputs.data_status }}
+        run: |
+          echo "data_status=$DATA_STATUS"
+          if [ "$DATA_STATUS" != "fresh" ]; then
+            echo "::error title=Public data not refreshed::App deployed, but data status is '$DATA_STATUS'. Check the collect step log (e.g. add the FRED_API_KEY repository secret)."
+            exit 1
+          fi
