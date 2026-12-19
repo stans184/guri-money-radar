@@ -219,6 +219,9 @@ def partial_card(ctx: BuildContext, ind: dict, decision_at: datetime) -> dict:
     return card
 
 
+LOCAL_KINDS = ("manual", "breadth_ivv", "breadth_ivv_coverage", "yahoo_ratio", "data_go_kr_itemtrade")
+
+
 def build_cards(ctx: BuildContext, decision_at: datetime) -> list[dict]:
     cards = []
     watch = {it.indicator_id: it for it in (ctx.watchlist.items if ctx.watchlist else [])}
@@ -236,7 +239,7 @@ def build_cards(ctx: BuildContext, decision_at: datetime) -> list[dict]:
             continue
         if ind["id"] == "kr_semis_exports_partial":
             cards.append(partial_card(ctx, ind, decision_at))
-        elif ind.get("fetch", {}).get("kind") in ("manual", "breadth_ivv", "yahoo_ratio") and ctx.store.is_empty(ind["id"]):
+        elif ind.get("fetch", {}).get("kind") in LOCAL_KINDS and ctx.store.is_empty(ind["id"]):
             # 로컬 모드에서 아직 수집·입력되지 않은 심화 지표
             cards.append({**link_only_card(ind), "publication_policy": ind.get("publication_policy"),
                           "state": {"data_validity": "fetch_failed", "schedule_state": "on_schedule", "reason": "local_source_not_configured"},

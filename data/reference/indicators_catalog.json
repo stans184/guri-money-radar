@@ -871,7 +871,7 @@
         "rights_label": "시세 피드 기반 근사치 — 개인 PC 심화 분석 전용",
         "citation": "자체 근사 계산 (IVV holdings, Yahoo Finance prices)."
       },
-      "fetch": { "kind": "breadth_ivv", "local_only": true },
+      "fetch": { "kind": "breadth_ivv", "local_only": true, "coverage_indicator": "breadth_ivv_coverage" },
       "history_start": null,
       "history_end": null,
       "vintage_support": "none",
@@ -884,12 +884,54 @@
       "unit_example": "490종목 관측 가능, 245종목 상회 → 상회 비율 50.0%, 관측 가능 비율 98.0%.",
       "interpretation_limits": ["공식 지수 회사 산출값이 아닌 근사치다.", "과거 구성 종목을 확보하지 못한 구간은 백테스트에서 제외한다."],
       "common_misreadings": ["관측 가능 비율을 확인하지 않고 상회 비율만 인용한다."],
-      "pair_with_indicators": ["sp500"],
+      "pair_with_indicators": ["breadth_ivv_coverage", "sp500"],
       "unit": "%",
       "diff_unit": "%p",
       "value_decimals": 1,
       "formula_spec": "above_count / eligible_count; coverage = eligible_count / total_count",
       "risk_direction": "lower_is_riskier",
+      "release": { "kind": "daily_next_bd", "local_time": "07:00", "tz": "America/New_York", "pending_window_hours": 3, "grace_hours": 48 },
+      "required_for_alerts": false
+    },
+    {
+      "id": "breadth_ivv_coverage",
+      "name": "IVV 근사 Breadth 관측 가능 비율 (유효 200일 종목 비율)",
+      "short_name": "관측 가능 비율(근사)",
+      "topic": "breadth",
+      "phase": 2,
+      "frequency": "daily",
+      "source": {
+        "provider": "iShares IVV 보유 종목(현금·선물 제외) + Yahoo Finance 가격 (근사 산출)",
+        "series_id": "IVV-breadth-coverage",
+        "url": "https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf",
+        "rights_url": "https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf",
+        "rights_label": "시세 피드 기반 근사치 — 개인 PC 심화 분석 전용",
+        "citation": "자체 근사 계산 (IVV holdings, Yahoo Finance prices)."
+      },
+      "fetch": { "kind": "breadth_ivv_coverage", "local_only": true, "produced_by": "breadth_ivv" },
+      "history_start": null,
+      "history_end": null,
+      "vintage_support": "none",
+      "publication_policy": "link_only",
+      "publication_scope": { "raw": false, "derived": false, "chart": false },
+      "checked_at": "2026-12-20",
+      "measurement_type": "ratio",
+      "measures_what": "IVV 주식 보유 종목 중 200거래일 유효 종가가 있어 상회 여부를 판정할 수 있는 종목의 비율. 200일선 위 비율과 반드시 함께 읽는다.",
+      "plain_summary": "200일선 위 비율을 계산할 때 실제로 셀 수 있었던 종목의 비율",
+      "unit_example": "500종목 중 490종목 판정 가능 → 98.0%.",
+      "interpretation_limits": [
+        "관측 가능 비율이 낮으면 상회 비율의 대표성이 떨어진다.",
+        "신규 편입 종목은 200거래일 이력이 쌓이기 전까지 관측 불가로 집계된다."
+      ],
+      "common_misreadings": [
+        "관측 가능 비율을 시장 강도 지표로 읽는다."
+      ],
+      "pair_with_indicators": ["breadth_ivv"],
+      "unit": "%",
+      "diff_unit": "%p",
+      "value_decimals": 1,
+      "formula_spec": "eligible_count / total_count",
+      "risk_direction": "context_dependent",
       "release": { "kind": "daily_next_bd", "local_time": "07:00", "tz": "America/New_York", "pending_window_hours": 3, "grace_hours": 48 },
       "required_for_alerts": false
     },
@@ -1007,6 +1049,92 @@
       "formula_spec": null,
       "risk_direction": "lower_is_riskier",
       "release": { "kind": "manual", "pending_window_hours": 48, "grace_hours": 96 },
+      "required_for_alerts": false
+    },
+    {
+      "id": "kr_exports_hs8542",
+      "name": "한국 수출액 — 관세청 통관 HS 8542 (전자집적회로 전체), 월간",
+      "short_name": "수출 HS 8542",
+      "topic": "semis_ai",
+      "phase": 2,
+      "frequency": "monthly",
+      "source": {
+        "provider": "관세청 품목별 수출입실적(GW) OpenAPI — 공공데이터포털",
+        "series_id": "customs-itemtrade-8542",
+        "url": "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%ED%92%88%EB%AA%A9%EB%B3%84+%EC%88%98%EC%B6%9C%EC%9E%85%EC%8B%A4%EC%A0%81",
+        "rights_url": "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%ED%92%88%EB%AA%A9%EB%B3%84+%EC%88%98%EC%B6%9C%EC%9E%85%EC%8B%A4%EC%A0%81",
+        "rights_label": "이용허락 범위 확인 전 — 개인 PC 심화 분석 전용",
+        "citation": "관세청, 품목별 수출입실적(GW), 공공데이터포털."
+      },
+      "fetch": { "kind": "data_go_kr_itemtrade", "hs": "8542", "years": 5, "local_only": true },
+      "history_start": null,
+      "history_end": null,
+      "vintage_support": "none",
+      "publication_policy": "link_only",
+      "publication_scope": { "raw": false, "derived": false, "chart": false },
+      "checked_at": "2026-12-20",
+      "measurement_type": "amount",
+      "measures_what": "관세청 통관 기준 HS 8542 (전자집적회로 전체) 품목의 월간 수출 금액(억 달러). 산업통상부 보도자료의 '반도체' 품목 정의와 범위가 다르다.",
+      "plain_summary": "통관 기준 HS 8542 (전자집적회로 전체) 수출 금액",
+      "unit_example": "(예시 수치) 120.5억 달러.",
+      "interpretation_limits": [
+        "보도자료 품목 정의와 HS 코드 범위가 달라 서로 비교·합산하지 않는다.",
+        "금액이며 물량이 아니다. 단가·믹스 변화가 함께 반영된다.",
+        "조업일수 조정 전 값이다."
+      ],
+      "common_misreadings": [
+        "보도자료 반도체 수출액과 같은 숫자로 여긴다."
+      ],
+      "pair_with_indicators": ["kr_semis_exports_monthly", "kr_semis_exports_partial"],
+      "unit": "억 달러",
+      "diff_unit": "%",
+      "value_decimals": 1,
+      "formula_spec": null,
+      "risk_direction": "lower_is_riskier",
+      "release": { "kind": "manual", "pending_window_hours": 72, "grace_hours": 240 },
+      "required_for_alerts": false
+    },
+    {
+      "id": "kr_exports_hs854232",
+      "name": "한국 수출액 — 관세청 통관 HS 854232 (메모리), 월간",
+      "short_name": "수출 HS 854232",
+      "topic": "semis_ai",
+      "phase": 2,
+      "frequency": "monthly",
+      "source": {
+        "provider": "관세청 품목별 수출입실적(GW) OpenAPI — 공공데이터포털",
+        "series_id": "customs-itemtrade-854232",
+        "url": "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%ED%92%88%EB%AA%A9%EB%B3%84+%EC%88%98%EC%B6%9C%EC%9E%85%EC%8B%A4%EC%A0%81",
+        "rights_url": "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%ED%92%88%EB%AA%A9%EB%B3%84+%EC%88%98%EC%B6%9C%EC%9E%85%EC%8B%A4%EC%A0%81",
+        "rights_label": "이용허락 범위 확인 전 — 개인 PC 심화 분석 전용",
+        "citation": "관세청, 품목별 수출입실적(GW), 공공데이터포털."
+      },
+      "fetch": { "kind": "data_go_kr_itemtrade", "hs": "854232", "years": 5, "local_only": true },
+      "history_start": null,
+      "history_end": null,
+      "vintage_support": "none",
+      "publication_policy": "link_only",
+      "publication_scope": { "raw": false, "derived": false, "chart": false },
+      "checked_at": "2026-12-20",
+      "measurement_type": "amount",
+      "measures_what": "관세청 통관 기준 HS 854232 (메모리) 품목의 월간 수출 금액(억 달러). 산업통상부 보도자료의 '반도체' 품목 정의와 범위가 다르다.",
+      "plain_summary": "통관 기준 HS 854232 (메모리) 수출 금액",
+      "unit_example": "(예시 수치) 120.5억 달러.",
+      "interpretation_limits": [
+        "보도자료 품목 정의와 HS 코드 범위가 달라 서로 비교·합산하지 않는다.",
+        "금액이며 물량이 아니다. 단가·믹스 변화가 함께 반영된다.",
+        "조업일수 조정 전 값이다."
+      ],
+      "common_misreadings": [
+        "보도자료 반도체 수출액과 같은 숫자로 여긴다."
+      ],
+      "pair_with_indicators": ["kr_semis_exports_monthly", "kr_semis_exports_partial"],
+      "unit": "억 달러",
+      "diff_unit": "%",
+      "value_decimals": 1,
+      "formula_spec": null,
+      "risk_direction": "lower_is_riskier",
+      "release": { "kind": "manual", "pending_window_hours": 72, "grace_hours": 240 },
       "required_for_alerts": false
     },
     {

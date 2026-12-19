@@ -92,7 +92,49 @@ def fetch_all(ctx: snapshot.BuildContext, now: datetime, api_key: str | None) ->
     finally:
         if client is not None:
             client.close()
+    if ctx.mode == "local":
+        fetch_local(ctx, now, results)
     return results
+
+
+def fetch_local(ctx: snapshot.BuildContext, now: datetime, results: dict[str, list[IncomingObservation]]) -> None:
+    """개인 PC 심화 분석 전용 원천 (pandas·yfinance 등 local extra 필요). 공개 CI에서는 호출되지 않는다."""
+    from .fetchers import kr_exports
+    from .fetchers import local as lf
+
+    for ind in ctx.catalog["indicators"]:
+        f = ind.get("fetch", {})
+        kind = f.get("kind")
+        iid = ind["id"]
+        if kind not in ("breadth_ivv", "yahoo_ratio", "data_go_kr_itemtrade"):
+            continue
+        try:
+            if kind == "breadth_ivv":
+                above, cov = lf.fetch_breadth_ivv(now, int(f.get("window", 200)))
+                cov_id = f.get("coverage_indicator", "breadth_ivv_coverage")
+                results[iid] = above
+                results[cov_id] = cov
+                ctx.fetch_results[iid] = {"ok": True, "mode": "local_breadth_ivv", "source_ref": "ishares:IVV+yahoo", "count": 1}
+                ctx.fetch_results[cov_id] = {"ok": True, "mode": "local_breadth_ivv", "source_ref": "ishares:IVV+yahoo", "count": 1}
+            elif kind == "yahoo_ratio":
+                obs = lf.fetch_yahoo_ratio(f["tickers"], _fetch_start(ind, now))
+                if ctx.store.is_empty(iid):
+                    _mark_backfill(obs, ind, now)
+                results[iid] = obs
+                ctx.fetch_results[iid] = {"ok": True, "mode": "local_yahoo_ratio", "source_ref": "yahoo:" + "/".join(f["tickers"]), "count": len(obs)}
+            elif kind == "data_go_kr_itemtrade":
+                key = os.environ.get("DATA_GO_KR_KEY")
+                if not key:
+                    ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": "DATA_GO_KR_KEY not set (local .env)"}
+                    continue
+                start_ym = (now - timedelta(days=365 * int(f.get("years", 5)))).strftime("%Y-%m")
+                obs = kr_exports.fetch_hs_exports(key, f["hs"], start_ym, now.strftime("%Y-%m"))
+                if ctx.store.is_empty(iid):
+                    _mark_backfill(obs, ind, now)
+                results[iid] = obs
+                ctx.fetch_results[iid] = {"ok": True, "mode": "data_go_kr", "source_ref": f"data.go.kr:Itemtrade:{f['hs']}", "count": len(obs)}
+        except Exception as e:  # noqa: BLE001
+            ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
 def consistency_checks(ctx: snapshot.BuildContext, incoming: dict[str, list[IncomingObservation]]) -> None:
@@ -198,8 +240,23 @@ def _load_json(p: Path) -> dict | None:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
+def load_local_env(root: Path) -> None:
+    """개인 PC 실행 시 저장소 루트 .env 의 키를 환경변수로 읽는다 (이미 설정된 값은 유지). .env 는 커밋 금지."""
+    env = root / ".env"
+    if not env.exists():
+        return
+    for line in env.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
 def run(args: argparse.Namespace) -> int:
     root = Path(args.repo or REPO)
+    if args.mode == "local":
+        load_local_env(root)
     catalog, cases, crisis = load_reference(root)
     state_in = Path(args.state_in)
     state_out = Path(args.state_out) if args.state_out else None

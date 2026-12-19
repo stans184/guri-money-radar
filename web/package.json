@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
     "data:fixture": "cd ../pipeline && PYTHONPATH=src python3 -m guri_pipeline.dev_data --out ../web/public/data",
-    "icons": "python3 scripts/make_icons.py"
+    "icons": "python3 scripts/make_icons.py",
+    "data:local": "rm -rf public/data && cp -R ../local_state/dist_private/data public/data && echo 'local_state data copied — do not deploy this build'"
   },
   "dependencies": {
     "echarts": "^6.1.0",
