@@ -1,412 +1,497 @@
-# Guri Money Radar — 거시경제·시장 내부·반도체/AI 투자 지표 모니터링 대시보드 Specsheet
+# Guri Money Radar — 실데이터 기반 시장 해석·기록·복기 모바일 웹앱 Specsheet
 
-> **문서 버전**: v1.0  
+> **문서 버전**: v2.0 (`review2.md` 방향 재설정 전면 반영 · v1.1 데이터/시점/권리 기반 유지)  
 > **작성일**: 2026-12-20  
-> **목표 배포 환경**: GitHub Pages (`https://stans184.github.io/guri-money-radar/`, 정적 웹 호스팅 + GitHub Actions 자동 데이터 파이프라인)  
+> **핵심 슬로건**: *“진짜 데이터를 바탕으로 해석하는 힘을 길러서 시장의 현상을 이해한다.”*  
+> **주 사용·배포 환경**: GitHub Pages 모바일 웹앱(PWA) `https://stans184.github.io/guri-money-radar/` (iPhone · Galaxy Z Fold 우선) + 선택형 PC 심화 분석  
 > **대상 저장소**: `https://github.com/stans184/guri-money-radar.git` (`/Users/hyun/WP/guri-money-radar`)
 
 ---
 
-## 1. 프로젝트 개요 및 설계 철학
+## 0. v1.1 → v2.0 방향 재설정 요약
 
-### 1.1 프로젝트 목적
-뉴스 헤드라인이나 사후 가공 지표(CPI, PCE 등)에 의존하지 않고, **실제 자금의 흐름(금리·유동성), 채권시장의 위험 인식(신용), 지수 이면의 참여 폭(Market Breadth), 실물경제 선행 데이터, 기업 이익 전망(EPS), 투자 심리, 그리고 반도체·AI 산업 특화 지표**를 한 화면에서 정량적으로 추적하는 개인 투자 모니터링 웹 대시보드를 구축한다.
-
-### 1.2 핵심 설계 원칙
-1. **이중 목표 분리 (Dual-Problem Architecture)**
-   - **문제 A — 시장 방향성 및 상승 건강도 진단 (Regime & Return Monitoring)**: 유동성 환경, 시장 참여 폭(Breadth), 기업 실적(EPS Revision), 반도체 상대 강도를 통해 현재 추세의 질을 평가한다.
-   - **문제 B — 대규모 하락 위험 조기 감지 (Drawdown & Tail-Risk Early Warning)**: 중기 현금화 이벤트(예: 2027년 여름 이사 자금 등)를 고려해 상승장을 맞히는 것만큼 **신용 경색·실질금리 부담·내부 폭 악화·고용 둔화**를 조기에 포착하는 데 집중한다.
-   - *자금 관리 원칙 반영*: 반드시 지켜야 할 목적자금은 시장 지표 판단과 분리해 안전자산으로 별도 관리한다는 전제를 대시보드 원칙으로 명시한다.
-2. **임의 종합 점수 배제 (No Arbitrary Composite Score in MVP)**
-   - 초기 단계에서 자의적인 가중치로 종합 점수(0~100점)를 만들지 않는다.
-   - 대신 각 지표의 **현재값, 1주/4주/3개월 변화량, 최근 5년 백분위, 변화 속도, 과거 시장 급락기 대비 위치**를 투명하게 병렬 제시한다.
-   - 점수화나 예측 모델은 추후 **발표일 기준(Point-in-Time) 실증 검증(1M/3M/6M 수익률 및 최대 낙폭 MDD 분석)**을 통과한 지표에 한해 Phase 3에서 도입한다.
-3. **원천 데이터 우선 & 하이브리드 수집 (Primary Source First + Honest Curation)**
-   - 공식 기관 API(FRED/ALFRED, 미 재무부, SEC EDGAR, CFTC, 한국은행 ECOS, 관세청, OpenDART, KRX 등)로 완전 자동화할 수 있는 지표와, 무료 공식 API가 없는 보고서 기반 지표(ISM, FactSet, TrendForce, 빅테크 CAPEX 가이던스 등)를 명확히 분리한다.
-   - 불안정한 웹 스크래핑에 의존하기보다, **Tier 1~2 자동 파이프라인 + Tier 3 구조화 큐레이션 JSON**의 하이브리드 아키텍처로 운영 안정성을 확보한다.
-4. **Point-in-Time(Vintage) 검증 대비**
-   - 경제지표의 사후 수정(Revision)과 발표 시차(Lag)로 인한 백테스트 왜곡(Look-ahead Bias)을 막기 위해, 데이터 스키마에 `observation_date`, `release_date`, `as_of_date`를 기본 필드로 포함하고 FRED/ALFRED Vintage 조회를 지원하도록 설계한다.
+1. **최상위 제품 목표 전환**: v1.1이 *“그날 무엇을 알 수 있었는가”*를 재현하는 데이터 엔진이었다면, v2.0은 이를 토대로 **“그날 나는 무엇을 근거로 그렇게 생각했고, 어떤 증거를 보고 생각을 바꿨는가”**를 훈련하는 **실데이터 해석·기록·복기 모바일 웹앱**으로 중심을 재설정한다. 두 질문을 연결하는 최소 핵심 기능은 **차트에서 시작해 같은 차트로 돌아오는 해석 일지**다.
+2. **모바일 2인 주 사용 환경 전환**: PC 로컬 빌드 의존도를 낮추고, **GitHub Pages 공개 데이터만으로 두 사용자의 휴대폰(iPhone · Galaxy Z Fold)에서 관찰 → 기록 → 복기 전 과정을 PC 없이 완결**한다. 개인 PC는 권리 제한 자료·대규모 백테스트 등 선택형 심화 분석에 사용한다.
+3. **모바일 4탭 학습 흐름 & 해석 일지**: 하단 메뉴를 **오늘 · 탐색 · 내 기록 · 복기**로 재구성하고, **사례 A(금리 분해)**와 **사례 B(반도체 수출 금액·가격·물량 분해)**를 중심 학습 경로로 삼는다.
+4. **프라이버시·오프라인·폴더블 실기기 기준 신설**: 두 사용자의 기록 격리(IndexedDB 기기별 저장, 개인 백업/복원, 공개 질문 링크), 720 CSS px 2열 전환·폴드 연속성·오프라인 복원력, 인수 기준 **AC-11 ~ AC-20**과 4주 전후 학습 확인법을 추가한다.
+5. **v1.1 명세서 오류 4건 정정**: 순유동성 산식 괄호 통일 및 단일 정의 참조, 파생지표 `available_at`에 게시 완료 시각 반영, 자료 상태의 3축 분리(관측 유효성·발표 일정·기기 연결 상태), VIX 상승과 공포·탐욕 지수 하락(공포 방향)의 별도 조건 분리를 반영한다.
 
 ---
 
-## 2. 시스템 아키텍처 (GitHub Pages 최적화)
+## 1. 프로젝트 목적, 철학 및 v1.1 대비 변경점
 
-GitHub Pages는 별도 백엔드 서버가 없는 정적 호스팅 환경이므로, **정적 프론트엔드 + GitHub Actions 기반 배치 데이터 파이프라인(Static-First ETL)** 구조를 채택한다.
+### 1.1 프로젝트 목적
+Guri Money Radar는 실제 경제·금융·산업 데이터를 직접 읽고, 시장 현상에 대한 여러 설명을 비교하며, 새로운 근거에 따라 자신의 판단을 수정하는 연습을 돕는 모바일 웹앱이다.
+
+GitHub Pages로 배포하며 **iPhone**과 **Galaxy Z Fold**를 우선 지원한다. 두 사용자는 모바일 브라우저 또는 홈 화면에서 앱을 열고, 같은 공개 자료를 각자 읽고 기록한 뒤 자신의 해석을 복기할 수 있어야 한다. 폴드를 펼치면 자료와 기록을 함께 보고, 접으면 작성하던 위치에서 이어간다.
+
+사용자는 수치의 출처와 측정 범위를 확인하고, 관찰한 사실과 자신의 추론을 구분해 기록한다. 같은 현상을 다르게 설명할 가능성을 찾고, 각 설명을 지지하거나 약화할 다음 관측을 미리 정한다. 이후 당시 자료와 판단을 다시 열어 무엇을 배웠는지 남긴다.
+
+**제품의 첫 번째 성공 기준**은 처음 보는 시장 현상에도 이 과정을 스스로 적용할 수 있게 되는 것이다. 시장 방향과 하락 위험에 관한 분석은 이 과정을 실제 투자 문제에 적용하는 두 가지 사례로 둔다.
+
+### 1.2 v1.1에서 유지하고 바꾸는 사항
+
+| 영역 | v1.1 설계 | v2.0 결정 | 이유 |
+| :--- | :--- | :--- | :--- |
+| **최상위 목표** | 시장 방향성·하락 위험 모니터링 및 수익률·낙폭 검증 | **시장 해석 역량 훈련**을 최상위 목표로 승격. 방향·하락 위험 검증은 응용 연구 기능으로 유지 *(목적자금 안전자산 분리 원칙 유지)* | 가격 방향을 맞힌 경우에도 잘못 이해한 경제적 연결을 발견할 수 있어야 함 |
+| **시점·권리 엔진** | 권리 분리, 버전 이력, 발표 시차, 결측·만료 처리 | **전면 유지**하되 해석 일지에 당시 스냅샷·계산 기준을 직접 연결 | 사후 정정된 수치와 당시 판단을 뒤섞지 않기 위함 |
+| **지표 카탈로그** | 출처·API·자동화 등급·권리 필드 | 각 지표에 **‘무엇을 측정하고 무엇까지 해석할 수 있는가’** 메타데이터 추가 | 공식 출처 여부, 자동 수집 가능성, 특정 가설 뒷받침 정도는 각각 다름 |
+| **첫 화면 UX** | 변화 요약 + 동반 악화 점검표 | 첫 화면에서 **질문 하나를 선택하고 근거를 열어 보게** 구성. 발표 대기·판단 유보·원인 단정 금지 원칙 유지 | 원인을 단정하지 않으면서 사용자가 스스로 탐구할 다음 행동을 유도 |
+| **배포·운영 주체** | GitHub Pages 공개 빌드 + 개인 PC 로컬 빌드 병행 | **두 휴대폰에서 GitHub Pages 공개 데이터만으로 관찰→복기 완결**. PC는 선택형 심화 분석용 | 개인 PC가 꺼져 있어도 두 사람이 일상적으로 사용 가능해야 함 |
+| **구현·검증 기준** | 데이터 파이프라인 중심 3단계 + AC-01~10 | 첫 배포에 **사례 A 완주·일지·복기·모바일 실기기 검증(AC-11~20)** 포함, AC-01~10 회귀 유지 | 데이터 적재 성공과 사용자의 학습 흐름 완결을 분리 검증 |
+
+---
+
+## 2. ‘진짜 데이터’의 기준, 6대 해석 관점 및 핵심 연습 사례
+
+### 2.1 ‘진짜 데이터’의 정의
+본 프로젝트에서 ‘진짜 데이터’란 **누가, 언제, 무엇을, 어떻게 측정했는지 추적할 수 있고 해석의 한계까지 드러나는 데이터**를 뜻한다.
+- 체결 가격에는 거래 동기가 기록되지 않는다.
+- 추정 EPS는 실현 이익과 구분해야 하지만, 당시 시장의 기대 수준을 조사할 때는 유용한 원천이다.
+- CPI·PCE처럼 가공된 통계도 무조건 배제하지 않고, **산출 방식과 수정 이력을 확인한 뒤 질문의 성격에 맞게 사용**한다.
+- 개념이 다른 지표를 뭉뚱그리지 않는다. 예를 들어 ‘금리와 유동성’을 모두 ‘실제 자금 이동’으로 묶지 않고, **금리는 가격**, **연준 총자산은 특정 시점의 잔액(Stock)**, **외국인 순매수는 일정 기간의 거래 차액(Flow)**으로 엄격히 구별한다.
+
+### 2.2 길러야 할 6가지 해석 관점과 앱 조작 매핑
+
+| 길러야 할 관점 | 차트를 보며 던질 질문 | 앱에서 해 볼 조작 |
+| :--- | :--- | :--- |
+| **측정 대상** | 지금 본 숫자는 거래 가격, 금액, 물량, 설문, 전망 중 무엇인가? | 단위·모집단·분모·기준일·원문을 한 번에 열기 |
+| **기준과 경로** | 시작일을 바꾸거나 마지막 며칠을 제외해도 같은 결론인가? | 4주 누적 변화와 일별 경로를 나란히 비교하기 |
+| **구성과 분포** | 전체가 움직였나, 소수 항목이 평균을 움직였나? | 지수와 상승 참여 폭(Breadth) 및 관측 가능 비율 함께 확인 |
+| **기대와 실현** | 결과가 좋아졌나, 발표 전 기대보다 좋았나? | 발표 전 고정한 동일 기간 전망과 실제치 비교 (전망 없으면 기대 대비 평가 보류) |
+| **시간 순서** | 설명에 쓴 정보가 현상보다 먼저 알려졌나? | 관측일·발표일·실제 이용 가능 시각(`available_at`) 겹쳐 보기 |
+| **원인과 대안** | 내 설명이 틀려도 같은 그림이 나올 수 있나? | 대안 설명 하나와 두 설명을 구분할 다음 관측 기록 |
+
+- **지표 도움말 노출 원칙**: 도움말은 보고 있던 차트 옆(모바일은 바텀시트/인라인 패널)에서 즉시 연다. 첫 화면에는 **측정 대상 / 흔한 오독 / 같이 볼 자료** 3가지만 노출하고, 산식·원문 링크·수정 이력은 펼쳐서 확인한다.
+
+### 2.3 실데이터로 연습하는 핵심 2대 사례
+
+#### 사례 A (Phase 1 완주 목표) · 미국 10년물 금리가 오르면 기대인플레이션이 오른 것일까?
+- **진입 UX (단계적 공개)**: 처음에는 질문과 **명목금리(`DGS10`)**만 보여준다. *“금리가 오른 이유를 한 줄로 적어보세요. 모르면 어떤 자료가 필요한지 적어도 됩니다.”* 사용자가 첫 생각을 남기거나 **‘아직 모르겠어요’**를 누르면 **물가연동국채 실질금리(`DFII10`)**와 **두 금리의 차이(`T10YIE`)**를 펼친다. 원자료는 언제든 직접 열람 가능하다.
+- **실제 관측일 기준 복습 사례** *(두 날짜 모두 공개된 뒤 구성한 복습 사례이며, 당시 앱의 예측 기록으로 취급하지 않음)*:
+
+| 미국 10년물 (FRED 공개 시리즈) | 2026-12-15 | 2026-12-17 | 변화 |
+| :--- | ---: | ---: | ---: |
+| 명목금리 `DGS10` | 4.84% | 4.99% | +15bp |
+| 물가연동국채 실질금리 `DFII10` | 2.77% | 2.86% | +9bp |
+| 두 금리의 차이 `T10YIE` | 2.07% | 2.13% | +6bp |
+
+- **사용자가 직접 고쳐 쓰는 4단계**:
+  1. *첫 해석*: “인플레이션 우려가 커져서 금리가 15bp 올랐다.”
+  2. *관찰*: 명목금리 변화 15bp는 실질금리 변화 9bp와 두 금리 차이의 변화 6bp로 분해된다 (`1bp = 0.01%p`).
+  3. *수정*: “두 항목이 모두 올랐고 실질금리 쪽의 변화가 더 컸다. 이번 자료만으로 기대인플레이션이 얼마나 변했는지는 확정할 수 없다.”
+  4. *다음 질문*: “장기 기대인플레이션 설문도 같은 방향이었나? 조사 기간과 발표 시각이 이틀간의 시장 움직임을 설명하기에 적합한가?”
+- **해석 경계 규칙**: **산술적 분해와 경제적 원인 설명을 구분**한다. 손익분기 인플레이션율(`T10YIE`)에는 인플레이션 위험 프리미엄과 TIPS 유동성 차이도 반영된다. 또한 `T10YIE`는 `DGS10`과 `DFII10`으로 계산되므로 **세 지표를 독립된 증거 세 개로 세지 않는다.**
+
+#### 사례 B (Phase 2 확장 목표) · 반도체 수출 신기록은 출하량 증가를 뜻할까?
+- **기준 자료**: 산업통상부 [2026년 11월 ICT 수출입 동향](https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/172539/view?mno=&pageIndex=1) 한 자료에서 10월→11월을 비교 — 반도체 수출액 \$564.7억 → \$630.0억(전월 대비 약 **+11.6%**), 같은 자료의 16Gb D램 단가 **+2.0%**, 128Gb 낸드 단가 약 **−8.0%**(모두 전월 대비).
+- **경쟁 설명 비교 프레임**:
+
+| 가능한 설명 | 다음에 확인할 근거 | 설명을 약화하는 관측 |
+| :--- | :--- | :--- |
+| 같은 제품을 더 많이 출하했다 | 동일 범위·규격의 수량 또는 비트 출하량, 조업일수 조정 전후 | 비교 가능한 제품군의 일평균 출하량이 늘지 않았다 |
+| 같은 제품의 판매단가가 상승했다 | 동일 제품군의 실제 평균판매단가(ASP)와 계약 조건 | 같은 규격의 평균판매단가가 정체되거나 하락했다 |
+| 비싼 제품의 판매 비중이 높아졌다 | 제품별 수량과 단가, 고부가 제품 매출 비중 | 고부가 제품의 비중과 상대 단가가 유지됐다 |
+
+- **해석 경계 규칙**: 세 설명은 동시에 성립할 수 있다. **총수출액을 특정 D램 한 종류의 단가로 나눠 전체 출하량 증가율을 계산하지 않는다.** 비교 가능한 수량 자료가 없으면 **‘수출액 증가 확인, 물량 기여도 미확인’**이 유효한 결론이다.
+- **복기 과제**: 다음 발표 때 지난 결론을 먼저 보여주지 않고 새 자료로 한 문장을 써 본 뒤, 이전 기록과 비교해 추가된 증거와 여전히 빈 부분을 표시한다. 가격·물량 분해 관점을 다른 산업에도 적용한다.
+
+---
+
+## 3. 모바일 4탭 사용자 흐름 및 해석 일지 설계
+
+### 3.1 하단 내비게이션 4탭 구조
+모바일 하단 메뉴는 **오늘 · 탐색 · 내 기록 · 복기** 네 개로 시작한다. 거시경제와 반도체·AI는 ‘탐색’ 안의 주제이며, 방향성·하락 위험 실험 기능은 ‘탐색/복기’에서 선택 진입하는 연구 영역으로 둔다. 지표 설명과 가설 입력은 보고 있던 차트에서 바로 연다. 짧게 살펴보는 날에는 기록을 강제하지 않는다.
+
+| 탭 | 사용자에게 먼저 보여줄 내용 | 핵심 다음 행동 |
+| :--- | :--- | :--- |
+| **오늘** | 지난번 정상 스냅샷 이후 변화 한 가지, 기준 시각(`decision_at`, KST), 확인 대기·갱신 누락 자료 | ‘왜 달라졌을까?’를 눌러 질문 선택 *(첫 줄 Diff 요약 + 갱신 누락 자가 감지 포함)* |
+| **탐색** | 거시·반도체 주제 목록, 출처·원값·비교 기준·변화 분해 차트, 지표 도움말(측정 대상·흔한 오독·같이 볼 자료) | 기간·비교 대상 전환, ‘쉽게 보기 / 계산 확인’ 전환, 근거를 일지에 첨부 |
+| **내 기록** | 자동 첨부된 **관찰 사실**과 사용자가 쓴 **해석**이 시각적으로 분리된 일지 카드 | 첫 생각 1줄 초안 저장, 대안 설명·생각을 바꿀 관측·다시 볼 날짜/발표 이벤트 설정 |
+| **복기** | 확인 시점이 도래한 질문 목록과 새로 나온 데이터 | 당시 기록과 새 증거 비교 → 판단을 **유지 · 수정 · 철회 · 보류**로 추가 기록 *(정정과 신규 발표 구분)* |
+
+- **읽기 깊이 자기 선택**: 같은 질문 안에서 **‘쉽게 보기’**(예: *“미국 정부가 10년간 돈을 빌릴 때 기준이 되는 금리”* + 단위 예시)와 **‘계산 확인’**(원값 `DGS10`, 비교일, 산식, 출처 링크)을 사용자가 자유롭게 전환한다. 어느 쪽에서도 동일한 원자료를 사용하며, 두 사용자에게 특정 모드를 사전 배정하지 않는다.
+
+### 3.2 사용 시나리오 목표 (비강제 · 무채점)
+- **출근길 1분**: ‘금리 변화 +15bp’에서 기간과 출처를 확인하고 ‘실질금리도 올랐을까?’ 한 줄을 초안으로 저장하고 닫는다.
+- **주말 10분**: 저장한 질문 하나를 열어 경쟁 설명 두 개를 비교한다. 두 가설의 기대 관측이 같다면 둘을 가를 다른 자료를 고르고, 자료가 없으면 부족한 자료가 무엇인지 적는다.
+- **다음 발표 후**: 복기 탭에서 당시 입력과 새 입력을 구분하고, **시장이 실제로 어떻게 움직였는지**와 **내 설명이 근거를 얻었는지**에 각각 답한다. 수익률이 올라도 원인 판단은 ‘보류’일 수 있다.
+- **비채점 원칙**: 매일 기록 횟수나 연속 접속 일수(Streak)를 성취 점수로 채점하지 않는다.
+
+### 3.3 해석 일지의 최소 단위 (Journal Data Model)
+
+| 블록 | 저장 필드 | 불변·보존 원칙 |
+| :--- | :--- | :--- |
+| **관찰 (`observation`)** | `snapshot_id`, `decision_at`, `indicator_ids`, `period`, `compare_dates`, `sources`, `rule_version`, 표시 가능한 최소 근거(`evidence_snapshot`) | **앱이 자동 첨부**. 목록의 최신값으로 과거 기록을 다시 그리지 않는다. 원자료 보관이 허용되지 않으면 출처·기준일·사용자 해석만 남기고 **재현 제한(`reproduction_limited: true`)**을 표시한다. |
+| **첫 생각 (`initial_thought`)** | `question_id`/`custom_question`, `text`, `is_unsure`(‘모르겠다’ 플래그), `open_questions` | 한 줄만으로 초안 저장 가능. 복기 시 최초 기록은 수정하지 않고 원본 보존. |
+| **검토할 가설 (`hypotheses`)** | `explanation_a`, `alternative_b`, 각 근거, `distinguishing_observation`(두 설명을 가를 관측), `missing_data`(부족한 자료), `review_trigger`(다시 볼 날짜 또는 발표 이벤트) | 둘 중 하나를 억지로 선택하거나 강제 상승·하락을 고르게 하지 않는다. ‘판단 보류’와 부족한 자료 기록을 정식 상태로 지원. |
+| **복기 (`reviews[]`)** | `reviewed_at`, `new_snapshot_id`, `change_type`(`new_release` \| `revision` \| `both`), `what_changed`, `decision_update`(`keep` \| `revise` \| `retract` \| `hold`), `market_outcome_note`, `explanation_evidence_note`, `reason`, `remaining_questions` | 최초 판단을 보존하고 복기 항목을 **시간순 Append**. 정정(Revision)과 신규 발표(New Release)를 구분 표시. |
+
+### 3.4 자동화의 경계, 변동성 동반 악화 점검 및 AI 원칙
+1. **자동화 범위**: 계산, 비교일 정렬, 누락 탐지, 출처 연결, 복기 대기 목록 추출은 자동화한다.
+2. **자동화 제외**: 사용자가 직접 사고할 수 있도록 첫 화면의 **매수·매도 의견, 원인 단정, 종합 점수**는 제외한다.
+3. **변동성·심리 급변 시 동반 악화 점검 (v1.1 오류 수정 반영)**:
+   - **VIX 급등(상승 = 공포 방향)**과 **공포·탐욕 지수의 공포 방향 이동(하락 = 공포 방향)**을 **별도 조건**으로 정의한다. 두 지표가 모두 상승했을 때 공포가 커졌다고 자동 분류하지 않는다.
+   - 변동성·공포 조건이 관측될 때 신용·실적·고용에서 동반 악화가 관측됐는지 각각 독립 표시하며, 주간·월간 지표의 다음 발표가 남아 있으면 **‘아직 확인되지 않음’**으로 표기한다. **‘심리적 과매도’ 같은 인과적 결론은 자동 출력하지 않는다.**
+4. **AI 보조 원칙 (선택 · 첫 배포 제외)**: 추후 AI 검토 기능을 추가하더라도 사용자가 명시적으로 요청할 때 첫 해석 작성 **이후에만** 반례와 빠진 근거를 제안한다. 원문과 제안을 분리하며 사적인 일지나 권리 제한 데이터를 외부 서비스로 자동 전송하지 않는다. **첫 배포는 AI 없이 완결한다.**
+
+---
+
+## 4. GitHub Pages 모바일 PWA · 멀티 디바이스 · 프라이버시 아키텍처
+
+### 4.1 두 사람의 주 사용 환경 (GitHub Pages Public) vs PC 선택형 심화 분석
+> **GitHub Pages 제약**: 개인 계정의 일반 GitHub Pages는 비공개 저장소에서 배포해도 인터넷에 공개된다. 따라서 공개용 빌드와 개인 PC 심화 빌드를 분리하고, **두 사람의 일상 사용(관찰 → 기록 → 복기)은 GitHub Pages 공개 데이터만으로 100% 완결**되도록 설계한다.
 
 ```mermaid
 flowchart LR
-    subgraph Sources["신뢰 데이터 소스"]
-        T1["Tier 1 공식 API<br/>FRED/ALFRED · Treasury · SEC EDGAR<br/>CFTC · ECOS · 관세청 · OpenDART · KRX"]
-        T2["Tier 2 시세/원천 계산<br/>Yahoo Finance · CBOE CSV<br/>FINRA XLSX · S&P500 전 종목 Breadth"]
-        T3["Tier 3 공식 리포트 큐레이션<br/>ISM · FactSet · TrendForce<br/>빅테크 CAPEX 가이던스 · HBM 트래커"]
+    subgraph Sources["데이터 소스"]
+        PUB_SRC["공개 허용 원천<br/>FRED 공공시리즈(DGS10·DFII10·T10YIE·IC4WSA·NFCI 등)<br/>미 재무부 · SEC EDGAR · CFTC · OpenDART · 관세청 · ECOS"]
+        RES_SRC["권리·이력 제한 원천 (PC 심화용)<br/>FRED ICE HY/BBB(3Y) · S&P500(10Y)<br/>Yahoo · ISM · FactSet · TrendForce"]
     end
 
-    subgraph Pipeline["GitHub Actions (Python ETL)"]
-        Fetch["1. 수집 & 재시도/Fallback"]
-        Validate["2. Pydantic 스키마 검증<br/>& 결측/지연 감지"]
-        Transform["3. 표준 지표 연산<br/>1W/4W/3M · 5Y 백분위 · 변화속도 · DIO"]
-        Publish["4. 정적 JSON 빌드<br/>(data/published/*.json)"]
+    subgraph PublicCI["GitHub Actions (공개 정적 배포)"]
+        P_State["1. 영속 state 복구<br/>(first_seen_at · last_known_good)"]
+        P_Fetch["2. 공개 허용 원천 수집<br/>& 시점·스키마 검증"]
+        P_Allow["3. Allowlist 신규 생성<br/>(제한 지표는 link_only)"]
+        P_Pages["4. Vite PWA 빌드<br/>→ GitHub Pages 배포"]
     end
 
-    subgraph Hosting["GitHub Pages (Static SPA)"]
-        App["React + TypeScript + Vite<br/>ECharts 대시보드"]
+    subgraph Phones["두 사용자의 휴대폰 (주 사용 환경)"]
+        IP["iPhone 16 Pro<br/>Safari / 홈 화면 PWA<br/>(기기 IndexedDB)"]
+        FD["Galaxy Z Fold8<br/>접힘 1열 · 펼침 2열<br/>(기기 IndexedDB)"]
     end
 
-    T1 --> Fetch
-    T2 --> Fetch
-    T3 --> Validate
-    Fetch --> Validate --> Transform --> Publish --> App
+    subgraph LocalPC["개인 PC (선택형 심화 분석 · .gitignore)"]
+        L_Pipe["로컬 영속 이력 + curated_private<br/>전 지표 분석 · 백테스트"]
+    end
+
+    PUB_SRC --> P_State --> P_Fetch --> P_Allow --> P_Pages
+    P_Pages --> IP
+    P_Pages --> FD
+    IP -. "공개 질문 링크<br/>(질문ID·snapshot_id·기간만,<br/>개인 메모 제외)" .- FD
+    PUB_SRC --> L_Pipe
+    RES_SRC --> L_Pipe
 ```
 
-### 2.1 핵심 아키텍처 결정 사항
-- **API 키 보안**: 모든 API 키(`FRED_API_KEY`, `ECOS_API_KEY`, `DATA_GO_KR_API_KEY`, `OPENDART_API_KEY`, `KRX_API_KEY`)는 **GitHub Actions Secrets**에만 보관하며, 브라우저(프론트엔드)에서는 외부 API를 직접 호출하지 않고 빌드된 정적 JSON만 읽는다.
-- **비용 제로(Free Tier)**: GitHub Pages, GitHub Actions, 아래 명시된 모든 Tier 1~2 API는 개인 모니터링 용도 기준 무료 티어로 운영 가능하다.
-- **저장소 비대화 방지**: 매일 JSON을 `main` 브랜치에 누적 커밋하면 Git 히스토리가 커지므로, **원천·집계 산출물은 전용 `data` 브랜치(또는 GitHub Pages 배포 아티팩트)**에 게시하고 `main`에는 코드와 `curated/` 수동 입력 파일만 유지하는 전략을 권장한다.
-- **장애 복원력 (Stale-Safe Design)**: 특정 외부 API가 일시 장애를 일으켜도 전체 배포가 실패하지 않도록 직전 정상 스냅샷(`last_known_good`)을 유지하되, 해당 지표 카드에 `stale` 상태와 마지막 정상 수집일을 명시한다.
+### 4.2 iPhone과 Galaxy Z Fold 우선 반응형·연속성 설계
 
----
-
-## 3. 데이터 소스 신뢰도 등급 및 전체 매핑 명세
-
-### 3.1 데이터 신뢰도 등급 정의
-| 등급 | 정의 | 자동화 수준 | 운영 특성 |
-| :--- | :--- | :--- | :--- |
-| **Tier 1 (공식 기관 API)** | 중앙은행·정부·규제기관·거래소 공식 API 또는 공식 CDN 파일 | **100% 완전 자동화** | 최고 신뢰도, 안정적 스키마, 장기 운영 적합 |
-| **Tier 2 (시세 피드 / 원천 자체 산출)** | 금융 시세 피드(`yfinance`/Stooq) 또는 구성종목 원천 시세 기반 자체 계산, 공식 Excel 다운로드 | **자동화 (Fallback/검증 병행)** | 무료·높은 투명성, Rate-limit/포맷 변경 대비 재시도·검증 필요 |
-| **Tier 3 (공식 리포트 반자동 큐레이션)** | 무료 공식 API가 없거나 라이선스 제한이 있는 기관의 공식 보도자료/주간·월간 리포트 | **반자동/수동 JSON 입력** | 출처 신뢰도는 높으나 자동 파싱 불안정 → 스키마 검증 JSON + 공식 원문 URL 필수 첨부 |
-
----
-
-### 3.2 우선순위 Core 12 지표 데이터 소스 명세 (Phase 1 MVP)
-
-| 순위 | 지표명 | 확인 주기 | 1차 신뢰 소스 (Primary) | 엔드포인트 / 식별자 | 등급 | 보조/교차검증 소스 |
-| :---: | :--- | :---: | :--- | :--- | :---: | :--- |
-| **1** | **하이일드 스프레드 (HY OAS)** | 매일 | 세인트루이스 연준 FRED | `BAMLH0A0HYM2` (ICE BofA US High Yield OAS) | Tier 1 | ALFRED Vintage 동일 시리즈 |
-| **2** | **미국 10년 실질금리 (10Y TIPS)** | 매일 | 세인트루이스 연준 FRED | `DFII10` (10-Year TIPS Constant Maturity) | Tier 1 | 미 재무부 Daily Treasury Par Real Yield Curve |
-| **3** | **S&P500 200일선 위 종목 비율** | 매일 | **자체 원천 산출** (S&P500 전 종목 일별 종가) | 구성종목: iShares `IVV` 공식 Holdings CSV (보조: Wikipedia S&P500) + `yfinance` 일별 종가 기반 자체 계산 | Tier 2 | TradingView `INDEX:S5TH`, StockCharts `$SPXA200R` (웹 링크 교차검증) |
-| **4** | **S&P500 예상 EPS 변화율** | 매주 | **FactSet Earnings Insight** (공식 주간 리포트) | `insight.factset.com` 주간 보고서 수치 `curated/sp500_eps.json` 기록 | Tier 3 | S&P Dow Jones Indices 공식 EPS 추정 엑셀(`sp-500-eps-est.xlsx`, 월간) |
-| **5** | **VIX (변동성 지수)** | 매일 | 세인트루이스 연준 FRED & CBOE 공식 CDN | FRED `VIXCLS` / CBOE `https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv` | Tier 1 | Yahoo Finance `^VIX` |
-| **6** | **신규 실업수당 청구 4주 평균** | 매주 | 세인트루이스 연준 FRED / ALFRED | `IC4WSA` (원천: 미 노동부 DOL, Vintage 지원) | Tier 1 | FRED `ICSA` (주간 원시값) |
-| **7** | **ISM 제조업 신규주문 - 재고** | 매월 | **ISM 공식 월간 보고서** (*Report On Business*) | `ismworld.org` 매월 첫 영업일 발표 → `curated/ism_pmi.json` 기록 *(※ ISM은 2016년 라이선스 정책으로 FRED에서 제거됨)* | Tier 3 | FRED `NEWORDER` (핵심 자본재 수주), `DGORDER` (자동화 실물 보조지표) |
-| **8** | **원·달러 환율 (USD/KRW)** | 매일 | 세인트루이스 연준 FRED & 한국은행 ECOS | FRED `DEXKOUS` / ECOS Open API (`StatisticSearch` 매매기준율) | Tier 1 | Yahoo Finance `KRW=X` (실시간/당일 근사) |
-| **9** | **반도체지수 상대 강도** | 매일 | Yahoo Finance (`yfinance`) | `^SOX / ^GSPC` 및 ETF 기반 `SOXX / SPY` | Tier 2 | FRED `SP500` (분모 교차검증) |
-| **10** | **DRAM 고정거래가격** *(서버·PC 분리)* | 발표 시 (월간/분기) | **TrendForce (DRAMeXchange)** 공식 보도자료/가격표 | `trendforce.com` 공식 발표 기반 `curated/memory_prices.json` 기록 | Tier 3 | 한국은행 ECOS 반도체 수출물가지수 (월간 자동화 보조 프록시) |
-| **11** | **한국 반도체 수출 증가율** *(월 3회)* | 월 3회 (10일·20일·월간) | **관세청** (공공데이터포털 OpenAPI + 잠정 보도자료) | 월간 확정: 공공데이터포털 `관세청_품목별 수출입실적(GW)` (HS `8542`, 메모리 `854232`) / 1~10일·1~20일 잠정: 관세청 보도자료 큐레이션 | Tier 1 / Tier 3 | 산업통상자원부 월간 수출입 동향 보도자료, 한국은행 ECOS |
-| **12** | **빅테크 CAPEX 가이던스** *(MSFT·GOOGL·AMZN·META)* | 분기별 | **SEC EDGAR XBRL API** (실적) + 실적발표 가이던스 | 실적: `data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json` / 연간 가이던스: 분기 실적발표 `curated/bigtech_capex.json` | Tier 1 / Tier 3 | 각 사 IR 공식 10-K/10-Q 및 Earnings Release 링크 |
-
-> **Core 3번(S&P500 200일선 위 종목 비율) 자체 산출을 채택한 이유**:  
-> TradingView(`INDEX:S5TH`)와 StockCharts(`$SPXA200R`)는 공식 무료 API를 제공하지 않으며 봇 차단(Anti-bot)이 강하다. 반면 S&P500 구성종목(~500개) 일별 종가로 200일·50일 이동평균선 상회 비율, Advance-Decline Line, 52주 신고가-신저가를 직접 계산하면 **차단 위험 없이 100% 재현 가능**하며, 원천 데이터 중심 철학에도 부합한다. (초기 검증 시 TradingView 수치와 ±1%p 이내 오차 확인 후 운영)
-
----
-
-### 3.3 7대 영역 전체 확장 지표 데이터 소스 명세 (Phase 2)
-
-#### 영역 1. 금리와 유동성 지표 (Rates & Liquidity)
-| 지표명 | 주기 | 신뢰 소스 | API / 시리즈 ID | 등급 | 비고 |
-| :--- | :---: | :--- | :--- | :---: | :--- |
-| 미국 10년물 국채금리 | 매일 | FRED | `DGS10` | Tier 1 | 명목금리 벤치마크 |
-| 미국 10년물 실질금리 | 매일 | FRED | `DFII10` | Tier 1 | 10Y TIPS, 성장주 할인율 핵심 |
-| 미국 2년물 국채금리 | 매일 | FRED | `DGS2` | Tier 1 | 연준 통화정책 기대 반영 |
-| 장단기 금리차 (10Y-2Y) | 매일 | FRED | `T10Y2Y` | Tier 1 | 역전 및 해소(Steepening) 원인 병행 해석 |
-| 달러인덱스 (DXY / Broad) | 매일 | Yahoo Finance / FRED | `DX-Y.NYB` (ICE DXY) & FRED `DTWEXBGS` (Broad Dollar) | Tier 2 / Tier 1 | 두 지수의 바스켓 차이 명시하여 병행 추적 |
-| 미국 M2 통화량 | 매월 | FRED | `M2SL` | Tier 1 | YoY 증가율 파생 계산 |
-| 연준 총자산 | 매주 | FRED | `WALCL` | Tier 1 | 매주 목요일 발표 (수요일 기준) |
-| 미국 재무부 일반계정 (TGA) | 매일/매주 | 미 재무부 Fiscal Data API / FRED | `api.fiscaldata.treasury.gov/.../dts_table_1` (일별) / FRED `WTREGEN` (주간) | Tier 1 | API 키 불필요, 일별 추세 포착 가능 |
-| 역레포 잔액 (ON RRP) | 매일 | FRED | `RRPONTSYD` | Tier 1 | 뉴욕연준 일별 발표 |
-| *(파생)* 연준 순유동성 (Net Liquidity) | 매주 | 자체 계산 | `WALCL - TGA - ON RRP` (단위 통일: 십억 달러) | Tier 1 파생 | 유동성 환경 요약 차트용 |
-
-#### 영역 2. 신용시장 지표 (Credit Market)
-| 지표명 | 주기 | 신뢰 소스 | API / 시리즈 ID | 등급 | 모니터링 구간 기준 |
-| :--- | :---: | :--- | :--- | :---: | :--- |
-| 미국 하이일드 스프레드 (HY OAS) | 매일 | FRED | `BAMLH0A0HYM2` | Tier 1 | `<3%p` 과열/안도 · `3~4%p` 안정 · `4~5%p` 경계 · `5~7%p` 불안 · `7~10%p` 심각 · `≥10%p` 위기급 *(+ 4주 급등 속도 경보)* |
-| 미국 BBB 회사채 스프레드 | 매일 | FRED | `BAMLC0A4CBBB` | Tier 1 | 투자적격 하단 스트레스 선행 확인 |
-| 시카고 연준 금융환경지수 (NFCI) | 매주 | FRED | `NFCI` | Tier 1 | `0` 기준(양수=평균 대비 긴축, 음수=완화) |
-
-#### 영역 3. 시장 내부 지표 (Market Breadth)
-| 지표명 | 주기 | 신뢰 소스 | 산출 방식 / 티커 | 등급 | 비고 |
-| :--- | :---: | :--- | :--- | :---: | :--- |
-| S&P500 200일선 위 종목 비율 | 매일 | 자체 원천 산출 | S&P500 구성종목 종가 > SMA(200) 비율 | Tier 2 | TradingView `S5TH` 링크 병기 |
-| S&P500 50일선 위 종목 비율 | 매일 | 자체 원천 산출 | S&P500 구성종목 종가 > SMA(50) 비율 | Tier 2 | TradingView `S5FI` 링크 병기 |
-| Advance-Decline Line (S&P500) | 매일 | 자체 원천 산출 | 구성종목 일별 `(상승 종목 수 - 하락 종목 수)` 누적합 | Tier 2 | 지수 신고가 대비 다이버전스 감지 |
-| 52주 신고가 - 신저가 | 매일 | 자체 원천 산출 | 구성종목 252거래일 최고가/최저가 도달 종목 수 차이 | Tier 2 | 강세·약세 확산 확인 |
-| `RSP / SPY` 상대 강도 | 매일 | Yahoo Finance | `RSP` (동일가중) / `SPY` (시총가중) | Tier 2 | 초대형주 쏠림 여부 판별 |
-| `IWM / SPY` 상대 강도 | 매일 | Yahoo Finance | `IWM` (러셀2000) / `SPY` | Tier 2 | 중소형주 위험 선호 확산 |
-| `SOXX / SPY` & `^SOX / ^GSPC` | 매일 | Yahoo Finance | 반도체 섹터 상대 강도 | Tier 2 | 반도체 주도력 추적 |
-
-#### 영역 4. 실물경제 선행지표 (Real Economy Leading Indicators)
-| 지표명 | 주기 | 신뢰 소스 | API / 시리즈 ID | 등급 | 비고 |
-| :--- | :---: | :--- | :--- | :---: | :--- |
-| 미국 신규 실업수당 청구 건수 & 4주 평균 | 매주 | FRED / ALFRED | `ICSA`, `IC4WSA` | Tier 1 | 3개월 전 대비 증감률 강조 표시 |
-| 계속 실업수당 청구 건수 | 매주 | FRED / ALFRED | `CCSA` | Tier 1 | 재취업 난이도(체류 기간) 확인 |
-| ISM 제조업 신규주문 & 재고 | 매월 | ISM 공식 월간 보고서 | `curated/ism_pmi.json` | Tier 3 | `신규주문 - 재고` 스프레드 및 4분면(확장/비축/감산위험/조정) 시각화 |
-| 미국 건축허가 건수 | 매월 | FRED / ALFRED | `PERMIT` | Tier 1 | 건설·주택 선행지표 |
-| 내구재 신규주문 & 핵심 자본재 수주 | 매월 | FRED / ALFRED | `DGORDER`, `NEWORDER` | Tier 1 | 기업 설비투자 실물 선행지표 |
-| 구리 가격 (Copper) | 매일/매월 | Yahoo Finance & FRED | `HG=F` (COMEX 일별 선물) / FRED `PCOPPUSDM` (IMF 월별) | Tier 2 / Tier 1 | 산업 수요 온도계 |
-| 국제유가 (WTI / Brent) | 매일 | FRED | `DCOILWTICO`, `DCOILBRENTEU` | Tier 1 | 에너지 비용 및 인플레이션 충격 |
-| 한국 반도체 수출액 | 월 3회 | 관세청 OpenAPI & 보도자료 | 공공데이터포털 HS `8542` (`854232` 메모리 분리) + 10/20일 잠정치 | Tier 1 / Tier 3 | 글로벌 IT 수요·메모리 업황 선행 |
-
-#### 영역 5. 기업 실적과 밸류에이션 (Earnings & Valuation)
-| 지표명 | 주기 | 신뢰 소스 | API / 접근 방식 | 등급 | 비고 |
-| :--- | :---: | :--- | :--- | :---: | :--- |
-| S&P500 Forward 12M EPS / CY EPS / Forward PER / EPS Revision | 매주 | FactSet Earnings Insight | 주간 리포트 `curated/sp500_eps.json` + NVDA·MU 등 상위 기여도 메모 | Tier 3 | S&P Dow Jones Indices `sp-500-eps-est.xlsx` 월간 교차검증 |
-| 미국 핵심 기업 실적 (매출성장률, OPM, FCF, CAPEX) | 분기별 | **SEC EDGAR Company Facts API** | `https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json` (`User-Agent` 헤더 필수, API 키 불필요) | Tier 1 | MSFT(`0000789019`), GOOGL(`0001652044`), AMZN(`0001018724`), META(`0001326801`), NVDA(`0001045810`), MU(`0000723125`) |
-| 국내 핵심 기업 실적 (매출, 영업이익, 재고, CAPEX) | 분기별 | **금감원 OpenDART API** | `opendart.fss.or.kr` 단일회사 전체 재무제표 API | Tier 1 | 삼성전자(`corp_code: 00126380`), SK하이닉스(`corp_code: 00164779`) |
-| 국내 기업 컨센서스(EPS Revision) | 주간/이벤트 | FnGuide (`comp.fnguide.com`) | 대시보드 내 종목별 원문 딥링크 + 주요 변곡점 수동 메모 | Tier 3 | 무단 크롤링 지양, 참고 링크·큐레이션 병행 |
-
-#### 영역 6. 투자 심리 및 포지셔닝 (Sentiment & Positioning)
-| 지표명 | 주기 | 신뢰 소스 | API / 엔드포인트 | 등급 | 비고 |
-| :--- | :---: | :--- | :--- | :---: | :--- |
-| Fear & Greed Index | 매일 | CNN Business | `production.dataviz.cnn.io/index/fearandgreed/graphdata` *(비공식 공개 JSON)* | Tier 3 | 엔드포인트 변경/차단 시 `stale` 처리 및 CNN 웹 링크 제공 |
-| VIX | 매일 | FRED & CBOE 공식 CDN | `VIXCLS` / `VIX_History.csv` | Tier 1 | 향후 30일 내재 변동성 |
-| MOVE Index | 매일 | Yahoo Finance | `^MOVE` | Tier 2 | 미 국채시장 기대 변동성 |
-| Put/Call Ratio | 매일 | CBOE Market Statistics | CBOE 일별 마켓 통계 페이지 참고 (`cboe.com/us/options/market_statistics/`) | Tier 3 | 무료 장기 영구 CSV 미제공 → 링크/보조 큐레이션 |
-| AAII Sentiment (Bull/Bear Spread) | 매주 | AAII 공식 주간 조사 | 목요일 발표 수치 `curated/aaii_sentiment.json` | Tier 3 | 개인투자자 심리 극단값 확인 |
-| FINRA Margin Debt | 매월 | **FINRA 공식 통계** | `finra.org` 공식 `margin-statistics.xlsx` 자동 파싱 (매월 3주차 갱신) | Tier 2 | YoY 변화율 및 S&P500 대비 레버리지 추이 |
-| CFTC COT (S&P500·나스닥·국채·구리) | 매주 | **CFTC 공식 Socrata Open Data API** | `https://publicreporting.cftc.gov/resource/yw9f-hn96.json` (TFF Combined) / `jun7-fc8e.json` (Legacy Combined) | Tier 1 | API 키 불필요, 매주 금요일 발표 |
-
-#### 영역 7. 반도체·AI 산업 특화 지표 (Semiconductor & AI Industry)
-| 영역 | 지표명 | 주기 | 신뢰 소스 | API / 식별자 | 등급 |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| **AI 수요** | 빅테크 4사 CAPEX 실적 & 가이던스 | 분기별 | SEC EDGAR XBRL + IR 가이던스 | MSFT(`0000789019`), GOOGL(`0001652044`), AMZN(`0001018724`), META(`0001326801`) | Tier 1 / Tier 3 |
-| **AI 수익화** | AWS · Azure · GCP 매출 성장률 & 영업이익률 | 분기별 | 각 사 10-Q/10-K Segment 공시 | `curated/cloud_monetization.json` (SEC 공시 URL 첨부) | Tier 3 |
-| **메모리 가격** | 서버 DRAM / 소비자 DRAM 고정거래·현물, NAND 고정거래가격 | 월간/주간 | TrendForce (DRAMeXchange) | `curated/memory_prices.json` *(서버용 vs 소비자용 분리 필드 필수)* + ECOS 반도체 수출물가지수(보조 자동화) | Tier 3 / Tier 1 |
-| **HBM** | 고객사 주문·공급계약·출하 전망 | 수시/분기 | 실적발표·DART/SEC 공시·TrendForce | `curated/hbm_events.json` (타임라인 로그) | Tier 3 |
-| **재고** | 삼성전자·SK하이닉스·마이크론 재고자산 & **회전일수(DIO)** | 분기별 | **OpenDART API + SEC EDGAR XBRL API** | 삼성(`00126380`), 하이닉스(`00164779`), MU(`0000723125`) — `DIO = (재고자산 / 분기매출원가) × 90` 자동 산출 | Tier 1 |
-| **수출** | 한국 반도체 수출액 및 YoY 증가율 | 월 3회 | 관세청 OpenAPI (월간 확정) + 관세청 잠정치 보도자료 (10일/20일) | HS `8542` 및 `854232`(메모리) | Tier 1 / Tier 3 |
-| **공급** | 주요 메모리 3사 CAPEX & 웨이퍼 생산능력(Capa) 증가율 | 분기별 | OpenDART + SEC EDGAR (CAPEX 자동) + Capa 큐레이션 | 재무제표 유무형자산 취득액 자동 추출 + Capa 가이던스 기록 | Tier 1 / Tier 3 |
-| **주식시장** | SOX / S&P500 상대 강도 | 매일 | Yahoo Finance | `^SOX / ^GSPC`, `SOXX / SPY` | Tier 2 |
-| **국내 수급** | 외국인 KOSPI · 삼성전자 · SK하이닉스 순매수 | 매일 | **KRX Open API** (공식) / `pykrx` (보조) | 삼성전자(`005930`), SK하이닉스(`000660`), KOSPI 20일·60일 누적 순매수 | Tier 1 / Tier 2 |
-| **환율** | 원·달러 환율 | 매일 | FRED `DEXKOUS` + 한국은행 ECOS | 매매기준율 및 종가 | Tier 1 |
-
----
-
-## 4. 공통 지표 연산 스펙 및 데이터 모델
-
-### 4.1 모든 지표에 공통 계산하는 7대 표준 메타 지표
-각 지표는 시계열 원천 데이터(`series/{id}.json`)와 별도로 아래 요약 스냅샷(`summary.json`)을 자동 생성한다.
-
-| 필드명 | 정의 | 계산 규칙 |
+| 주 사용 환경 | 읽기 및 입력 방식 | 필수 확인 장면 |
 | :--- | :--- | :--- |
-| `current_value` | 최신 관측값 | 결측 제외 최신 유효 값 (`observation_date`, `release_date` 병기) |
-| `chg_1w` | 1주 전 대비 변화 | 최근 관측일 기준 7일 전(또는 직전 주간 데이터) 대비 `abs_diff` 및 `pct_diff` (금리·비율형은 `%p`/`bp`, 가격·지수형은 `%`) |
-| `chg_4w` | 4주 전 대비 변화 | 28일 전(또는 1개월 전) 대비 변화량 |
-| `chg_3m` | 3개월 전 대비 변화 | 90일 전(또는 1분기 전) 대비 변화량 |
-| `pct_5y` | 최근 5년 내 백분위 | 최근 5년 관측 분포 내 현재값의 백분위 순위 (`0.0 ~ 100.0%`) |
-| `velocity` | 변화 속도 (급변 감지) | 4주 변화량을 최근 5년 4주 변화량 표준편차로 나눈 **Z-score** (예: `|Z| ≥ 2.0`이면 급변 배지 표시) |
-| `crisis_benchmarks` | 과거 시장 급락기 기준값 | 주요 급락 국면 당시의 동일 지표 값 비교 테이블 (2008 금융위기 피크, 2020.03 코로나 쇼크, 2022.10 금리인상 저점, 2024.08 엔캐리 쇼크 등) |
+| **iPhone 16 Pro** *(Safari & 홈 화면 웹앱)* | 1열: 질문 → 수치 → 차트 → 내 생각. 하단 버튼·입력칸에 `safe-area-inset`과 가상 키보드 높이(`visualViewport`) 반영 | 한 손 기간 변경, 한글 메모 입력, 키보드 닫기, 다른 앱 복귀, 홈 화면 재실행 |
+| **Galaxy Z Fold8 · 접은 화면** *(삼성 인터넷 & Chrome)* | 좁은 화면 1열 유지. 넓은 표는 항목별 카드로 전환(단위·부호·비교일 함께 표기) | 이동 중 질문 저장, 세로 스크롤 vs 차트 터치 충돌 없음, 원문 링크에서 복귀 |
+| **Galaxy Z Fold8 · 펼친 화면** | 공간이 충분하면 좌측 관측 자료·차트, 우측 대안 설명·일지 2열 배치. 분할 화면에서는 실제 폭에 맞춰 1열 자동 복귀 | 입력 중 펼치기·접기, 화면 회전, 분할 화면, 브라우저 재시작 후 초안 복구 |
 
-### 4.2 데이터 파일 구조 및 JSON 스키마 예시
+- **레이아웃 전환 기준**: 기종명으로 분기하지 않는다. **사용 가능 콘텐츠 폭 720 CSS px**를 2열 전환 초기 기준으로 두고 양쪽 최소 폭이 부족하면 1열을 유지한다. 시험 폭 **320 · 360 · 390 · 430 · 720 · 840 CSS px**에서 검증한 뒤 실기기에서 조정한다.
+- **터치·접근성·차트 조작**:
+  - 모든 조작 요소의 터치 영역은 최소 **44×44 CSS px**를 목표로 한다.
+  - 색상과 함께 **‘증가 · 감소 · 미확인’** 문구를 병기하고, 본문 큰 글자 확대 상태에서도 단위와 부호를 보존한다.
+  - 차트는 **탭으로 날짜·값을 고정**하고, **이전/다음 관측치 버튼**과 **표 보기(Table View)**를 제공한다. 마우스 호버나 두 손가락 조작만으로 가능한 기능은 두지 않는다.
+- **상태 보존과 연속성**: 화면 폭 변경 시 차트 컨테이너를 재측정(`ResizeObserver`)한다. 지표·기간·선택일·스크롤 기준 카드·작성 중인 초안은 화면 배치 컴포넌트와 분리된 상태 스토어 + IndexedDB에 보존해 펼치기·접기·잠금·재실행 시 이어간다.
+- **기기별 홈 화면 설치 안내**: iPhone Safari는 ‘홈 화면에 추가’와 ‘웹 앱으로 열기’, Android는 브라우저의 설치·바로가기 메뉴를 안내한다. 설치 프롬프트 없이도 핵심 기능을 모두 사용할 수 있어야 한다.
+
+### 4.3 두 사람의 자료 공유, 기록 격리 및 백업 설계
+
+| 대상 | 저장 위치 | 사용자에게 보이는 동작 및 보안 경계 |
+| :--- | :--- | :--- |
+| **배포 허용 지표·질문·가이드** | GitHub Actions가 Allowlist로 신규 생성한 공개 정적 JSON | 두 기기에서 동일한 질문과 공개 기준일 자료 열람 가능 |
+| **재배포 제한 지표** | 공개본에는 허용 메타데이터·출처 링크만 수록 *(원본 복사 후 숨김 금지; 공개 repo의 `state`/`curated`/테스트 파일에도 제한 수치 금지)* | **출처 링크 카드**를 수치가 누락된 **오류 카드**와 시각적으로 명확히 구별. 제한 자료 없이도 첫 사례 완주 가능 |
+| **초안·가설·복기 일지** | 각 기기 브라우저 또는 홈 화면 앱의 **IndexedDB** | 화면에 **‘이 기기에 저장됨’** 명시. 개인 기록은 저장소·Actions·공개 JSON·URL·분석 로그로 전송하지 않음 |
+| **앱 캐시와 백업/복원** | 앱 파일 캐시(Service Worker)와 일지 저장소(IndexedDB) 완전 분리 | 버전이 명시된 개인 백업 파일 내보내기·가져오기, 중복 확인(멱등 복원), 손상 파일 차단, 삭제 전 확인, 저장 실패 시 성공 표시 금지 |
+
+- **공개 질문 링크 공유**: ‘질문 링크 복사’는 **`공개 질문 ID + 공개 snapshot_id + 선택 기간`**만 담는다(**개인 메모·답변 제외**). 다른 기기에서 열었을 때 해당 스냅샷이 보관 중이면 동일 시점으로 이동하고, 보관 기간이 만료됐으면 ‘당시 자료를 열 수 없음’과 최신 자료를 여는 별도 버튼을 표시한다.
+- **저장 한계 및 호스트 경계 고지**:
+  - 브라우저 데이터 삭제·저장 공간 회수·기기 변경으로 기록이 유실될 수 있으며, Safari 탭 vs 홈 화면 앱, 삼성 인터넷 vs Chrome, 두 휴대폰 간 자동 동기화되지 않음을 첫 기록 시 안내하고 백업 방법을 제공한다.
+  - 같은 GitHub Pages 호스트(`stans184.github.io`)의 다른 프로젝트와 Origin을 공유하므로 **계좌 정보·인증 정보·개인 필요자금·계좌 잔액은 일체 입력받거나 저장하지 않으며, 브라우저 저장소를 접근 통제가 필요한 비밀 보관소로 취급하지 않는다.**
+  - 추후 두 사람 전용 비공개 사이트·자동 동기화·공동 일지가 필요해지면 별도 접근 제어와 서버 저장소를 설계한다(정적 사이트에 로그인 화면만 덧붙여 비공개로 표기하지 않는다).
+
+### 4.4 PWA 경로, 데이터 최신성, 오프라인 및 접속 비용
+- **하위 경로 스코프 통일**: Vite `base`, 웹앱 매니페스트(`id`, `start_url`, `scope`), 서비스 워커 등록 범위를 모두 **`/guri-money-radar/`** 로 엄격히 한정한다. 기존 `HashRouter`를 유지하며 아이콘·공개 JSON도 프로젝트 기준 경로에서 불러온다. 같은 호스트 타 프로젝트의 캐시를 건드리지 않는다.
+- **PWA 매니페스트·아이콘**: HTTPS, `display: standalone`, 앱 이름/짧은 이름, 192·512px 아이콘, `maskable` 아이콘, `apple-touch-icon` 구비.
+- **원자적 데이터 전환**: 앱을 열거나 포그라운드 복귀 시 최신 공개 스냅샷을 조회하고, **같은 버전의 요약과 상세 자료를 모두 검증한 뒤 전환**한다. 실패 시 마지막 정상 자료 + 실제 기준 시각 + ‘오프라인’ 또는 ‘갱신 실패’를 표시한다.
+- **오프라인 동작**: 한 번 정상 로드한 앱에서 캐시된 자료 열람과 초안 작성을 허용한다(미방문/캐시 없음 시 자료 없음 안내). 재연결 시 작성 중인 화면을 강제 새로고침하지 않으며, 앱 버전 업데이트는 IndexedDB 개인 일지를 삭제하지 않는다.
+- **모바일 접속 비용 절감**: 첫 화면은 오늘의 질문과 요약에 필요한 최소 JSON만 로드하고, 긴 시계열·상세 차트·연구 기능은 열 때 지연 로드(Lazy Load)한다. PC용 심화 분석 파일 전체를 모바일로 내려보내지 않는다.
+
+---
+
+## 5. 지표 카탈로그 모델 및 신뢰 데이터 소스 명세
+
+### 5.1 지표 카탈로그 필수 메타데이터 (`data/reference/indicators_catalog.json`)
+모든 지표 정의는 **단일 진실 공급원(Single Source of Truth)** 역할을 하며, 화면 표시와 검증 코드가 동일한 산식·단위·권리·해석 정의를 읽는다.
+
+| 분류 | 필수 필드 | 설명 |
+| :--- | :--- | :--- |
+| **권리·이력 범위** *(v1.1)* | `history_start`, `history_end`, `vintage_support`, `publication_policy`, `rights_url`, `checked_at` | `publication_policy` 기본값은 **`"link_only"`**. 원값(`raw`)·파생값(`derived`)·차트(`chart`)별 허용 범위를 확인한 뒤에만 상향 |
+| **해석·학습 안내** *(v2.0 추가)* | `measurement_type` (`price`\|`stock`\|`flow`\|`amount`\|`volume`\|`survey`\|`estimate`\|`ratio`), `measures_what`, `plain_summary`, `interpretation_limits`, `common_misreadings`, `pair_with_indicators` | ‘쉽게 보기’ 문구, 차트 옆 도움말(측정 대상 / 흔한 오독 / 같이 볼 자료), 가설 뒷받침 한계 명시 |
+| **산식·단위·방향** | `unit`, `diff_unit`, `formula_spec`, `risk_direction` (`higher_is_riskier`\|`lower_is_riskier`\|`two_sided`\|`context_dependent`) | UI와 파이프라인 검증 코드가 동일한 산식·단위·위험 방향 참조 |
+
+### 5.2 데이터 소스 등급 및 주요 권리·이력 제약
+- **Tier 1 (공식 기관 API/CDN)**: 연준(FRED/ALFRED), 미 재무부, SEC EDGAR, CFTC, 한국은행 ECOS, 관세청 공공데이터포털, 금감원 OpenDART, KRX Open API, CBOE 공식 CDN *(※ FRED 내 제3자 라이선스 시리즈는 아래 권리·이력 제한 별도 적용)*.
+- **Tier 2 (시세 피드 / 원천 근사 계산)**: Yahoo Finance(`yfinance`), iShares `IVV` 주식 보유 종목 기반 Breadth 근사 산출, FINRA 공식 Excel.
+- **Tier 3 (공식 보고서·보도자료 큐레이션)**: 산업통상부 ICT 수출입 동향, 관세청 월중 잠정 보도자료, ISM, FactSet, TrendForce, 빅테크 가이던스, AAII 등 *(모든 수동 항목에 `last_checked_at`, `next_expected_at`, 공식 원문 URL 필수)*.
+
+| 제한 대상 | 확인된 제약 | 구현 결정 |
+| :--- | :--- | :--- |
+| **HY·BBB 스프레드** (`BAMLH0A0HYM2`, `BAMLC0A4CBBB`) | FRED(및 ALFRED HY)는 **2026년 4월부터 최근 3년 롤링 이력만 제공**. ICE Data Indices는 외부 제공에 사전 서면 승인 요구. | 공개 빌드: `link_only`. PC 로컬 빌드: 3년 백분위는 `pct_5y: null` + **`pct_3y`**로 명시, 이력 부족 시 계산 보류. |
+| **S&P 500 지수** (`SP500`) | FRED 일별 이력 10년 제한, S&P는 복제에 사전 서면 허가 요구. | 공개 빌드 기본 `link_only`. 과거 검증 시 지표·결과지수 양쪽의 **사용 가능 기간 교집합** 표시. |
+| **원·달러 환율** (`DEXKOUS` vs ECOS) | `DEXKOUS`는 연준 H.10에서 **통상 월요일에 전주분 일괄 발표**하며, ECOS 매매기준율과 관측 시점·기준이 다름. | 별도 시리즈로 분리 관리하며 **결측 대체로 혼합 금지**. |
+| **ISM / FactSet / TrendForce** | 라이선스·저작권 보호(ISM은 2016년 FRED 제거). | 공개 빌드: `link_only`. PC 로컬 빌드: `local_state/curated_private/` 관리. |
+
+### 5.3 핵심 학습·모니터링 지표 데이터 소스 매핑
+
+#### ① Phase 1 공개 완주 기준 지표 (GitHub Pages 공개 허용 우선 검증)
+| 지표명 | 주기 | 신뢰 소스 / 식별자 | 측정 성격 | 공개 정책 | 비고 |
+| :--- | :---: | :--- | :---: | :---: | :--- |
+| **미국 10년물 명목금리** | 매일 | FRED `DGS10` *(미 재무부)* | 가격(금리) | 확인 후 `public_series` | **사례 A 핵심** |
+| **미국 10년물 실질금리 (TIPS)** | 매일 | FRED `DFII10` *(미 재무부)* | 가격(실질금리) | 확인 후 `public_series` | **사례 A 핵심** · 시점 기준 지표 |
+| **미국 10년물 손익분기 인플레이션율** | 매일 | FRED `T10YIE` *(`DGS10 - DFII10`)* | 파생 금리차 | 확인 후 `public_series` | **사례 A 핵심** *(독립 증거 3중 집계 금지)* |
+| **신규 실업수당 청구 4주 평균** | 매주 | FRED / ALFRED `IC4WSA` *(미 노동부)* | 흐름(건수 평균) | 확인 후 `public_series` | 시점·정정치 기준 지표 *(KST 목요일 밤 발표)* |
+| **시카고 연준 금융환경지수 (NFCI)** | 매주 | FRED `NFCI` | 복합 지수 | 확인 후 `public_series` | 금융환경 기준 지표 (`0` 기준) |
+| **하이일드 스프레드 (HY OAS)** | 매일 | FRED `BAMLH0A0HYM2` *(3년 제한)* | 가격(신용 스프레드) | **`link_only`** | 공개본 출처 링크 카드 / PC 로컬 `pct_3y` |
+
+#### ② 7대 영역 전체 확장 지표 (Phase 2~3 · 공개 허용과 PC 심화 구분)
+| 영역 | 주요 지표 | 신뢰 소스 / 식별자 | 측정 성격 및 핵심 오판 방지 규칙 |
+| :--- | :--- | :--- | :--- |
+| **1. 금리·유동성** | `DGS10`, `DFII10`, `T10YIE`, `DGS2`, `T10Y2Y`, `DTWEXBGS` & `DX-Y.NYB`, `M2SL`, `WALCL`, **`WDTGAL`**(수요일 TGA) / 미 재무부 `dts_table_1`(일별) / `WTREGEN`(주간 평균), `RRPONTSYD`, **순유동성 추정치** | FRED, 미 재무부 Fiscal Data API, Yahoo(`DX-Y.NYB`) | 금리(가격)·자산(잔액)·순매수(차액) 구별. 순유동성 추정치는 반드시 수요일 잔액 **`WDTGAL`** 사용: **`(WALCL - WDTGAL) / 1000 - RRPONTSYD`**(십억 달러, ‘추정치’ 명시) |
+| **2. 신용시장** | HY OAS(`BAMLH0A0HYM2`), BBB OAS(`BAMLC0A4CBBB`), `NFCI` | FRED | ICE 시리즈 공개 `link_only`, 3년 제한 반영 (`pct_3y`), 참고 구간 `<3/3~4/4~5/5~7/7~10/≥10%p` |
+| **3. 시장 내부 폭** | S&P500 200일·50일선 위 비율, A/D Line, 52W High-Low *(IVV 근사)*, `RSP/SPY`, `IWM/SPY`, `SOXX/SPY`, `^SOX/^GSPC` | iShares `IVV` 주식 보유 내역(현금·선물 제외) + `yfinance` | **근사치 명시**, `above_ratio`와 `coverage_ratio`(유효 200일 종목 비율) 병기, 과거 구성 미확보 구간 백테스트 제외, 외부 오차 실측 후 제시 |
+| **4. 실물경제** | `ICSA`, `IC4WSA`, `CCSA`, `PERMIT`, `DGORDER`, `NEWORDER`, 구리(`HG=F`/`PCOPPUSDM`), 유가(`DCOILWTICO`/`DCOILBRENTEU`), ISM 신규주문·재고, 한국 반도체 수출 | FRED/ALFRED, Yahoo, ISM 공식 보고서, 관세청 OpenAPI + 산업통상부 ICT 동향 | `IC4WSA` KST 발표 시각 엄격 적용. ISM은 공개 `link_only`, 4분면 해석 및 FRED `NEWORDER`/`DGORDER` 병행 |
+| **5. 기업 실적·밸류** | 고정 연도 S&P500 예상 EPS(`CY2027` 등) & NTM PER, 미국 6사(MSFT `0000789019`, GOOGL `0001652044`, AMZN `0001018724`, META `0001326801`, NVDA `0001045810`, MU `0000723125`), 국내 2사(삼성전자 `00126380`, SK하이닉스 `00164779`), FnGuide 참고 | FactSet(공개 `link_only`), SEC EDGAR Company Facts(`User-Agent` 필수), OpenDART, FnGuide | **고정 연도 EPS Revision과 NTM 밸류에이션 분리**. 추정 EPS는 ‘시장 기대’ 자료로 실현 이익과 구별 |
+| **6. 투자 심리·포지셔닝** | VIX(`VIXCLS` / CBOE `VIX_History.csv`), Fear & Greed(CNN), MOVE(`^MOVE`), Put/Call(CBOE), AAII, FINRA Margin Debt(`margin-statistics.xlsx`), CFTC COT(`publicreporting.cftc.gov` `yw9f-hn96`/`jun7-fc8e`) | FRED, CBOE, CNN, Yahoo, AAII, FINRA, CFTC Socrata API | **VIX 상승(공포)과 Fear & Greed 하락(공포) 별도 조건 정의**. 비공식·저작권 지표 공개 `link_only` |
+| **7. 반도체·AI 특화** | 빅테크 4사 CAPEX 실적/가이던스, 클라우드 매출·영업이익률, 서버/소비자 DRAM·NAND 가격, HBM 이벤트, 메모리 3사 재고·DIO, 한국 반도체 수출(월 3회 + 산업통상부 ICT 동향), 외국인 KOSPI·삼성전자(`005930`)·SK하이닉스(`000660`) 순매수, 원·달러(`ECOS` / `DEXKOUS`) | SEC EDGAR, OpenDART, 관세청 OpenAPI(HS `8542` / `854232`), 산업통상부, ECOS, KRX Open API/`pykrx`, TrendForce | ① **사례 B**: 수출액·단가·물량·믹스 분리(단일 D램 단가로 전체 출하량 나눗셈 금지), 보도자료/HS `8542`/`854232` 분리, 10·20일·월간 비합산, 조업일수 조정 ② **CAPEX**: 현금 PP&E·회사 정의 CAPEX(예: MS FY27 Q1 \$45.2B vs 현금 \$39.4B)·가이던스 분리, 기준 일치 시만 달성률 계산 ③ **클라우드**: 서비스 매출 vs 공식 공시 부문명(`Agents and Infra`, `Google Cloud`) 이익률 분리 ④ **DIO**: `((기초+기말)/2) / 당분기 단독 매출원가 × 실제 분기 일수`, 누적 원가 차감, 연결/사업부 명시 |
+
+---
+
+## 6. Point-in-Time 버전 모델, 3축 상태 모델 및 연산 스펙
+
+### 6.1 시점 재현 버전 스키마 (Append-only & 영속 복구)
+모든 시각은 **시간대 포함 ISO 8601 형식**으로 저장하고 화면에는 **KST**를 표시한다. 매 실행 전 저장 허용 영속 이력과 `last_known_good`을 복구하고, 전체 검증 통과 버전만 원자적으로 교체한다.
+
+| 필드 | 정의 및 불변 규칙 |
+| :--- | :--- |
+| `period_start`, `observation_date` | 집계 기간의 시작일과 종료일 (일별 자료는 동일 날짜) |
+| `released_at`, `released_at_precision` | 제공 기관 최초 발표 시각 및 정밀도(`timestamp` \| `date_only` \| `unknown`) |
+| `first_seen_at` | 파이프라인 최초 정상 수집 시각. 재수집·백필 시 과거 날짜로 조작하거나 덮어쓰지 않음 |
+| `scheduled_at`, `available_at` | 수집 예약 시각(`scheduled_at`)과 실제 판단에 사용 가능해진 시각(`available_at`)을 구분. 실운영 재현에서는 검증·게시 완료 시각 적용 |
+| `vintage_id`, `source_ref` | 원본 버전, 공시 접수번호 또는 출처·버전 식별 키 |
+| `decision_at`, `snapshot_id`, `rule_version` | 판단 기준 시각, 입력 묶음 ID, 적용된 연산·규칙 버전 |
+
+- **시점 선택 규칙**: 관측일별로 **`available_at <= decision_at`** 을 만족하는 마지막 버전을 선택한다. 정정치는 덮어쓰지 않고 새 버전으로 추가한다.
+- **파생지표의 `available_at` (v1.1 수정 반영)**: 입력별 `available_at`의 최댓값(`max(inputs.available_at)`)은 파생값을 계산할 수 있는 **가장 이른 시각**이며, 실운영 화면 복원에는 **파생값 자체의 검증·게시 완료 시각(`derived_published_at`)까지 반영**한다:
+  $$\text{derived.available\_at} = \max\Big(\max_{i}(\text{input}_i.\text{available\_at}),\; \text{derived\_published\_at}\Big)$$
+- **백필 vs 실운영 구분**: 공식 빈티지와 보수적 발표 지연을 적용한 연구용 복원 구간과 실제 `first_seen_at`이 기록된 실운영 재현 구간을 구분한다. 시점 근거가 없는 구간은 검증에서 제외한다.
+- **시차 혼입 예시**: 2026-12-12 종료 주간 `IC4WSA`의 FRED 업데이트는 12월 17일 07:34 CST = **KST 12월 17일 22:34**이므로, 같은 날 KST 07:30 화면에 포함할 수 없다.
+
+### 6.2 자료 상태의 3축 분리 (v1.1 수정 반영)
+*‘최신 관측치가 유효함’*과 *‘다음 발표 대기 중’*은 동시에 성립할 수 있으므로, 단일 상태 필드 대신 아래 **3개의 직교 축**으로 분리해 관리한다.
+
+| 상태 축 | 허용 값 | 설명 |
+| :--- | :--- | :--- |
+| **1. 마지막 관측치 유효성 (`data_validity`)** | `valid` \| `fetch_failed` \| `insufficient_history` \| `restricted_link_only` | 현재 보관된 마지막 관측치·통계의 유효성. 이력 부족(예: 3년 이력으로 5년 백분위 요청)은 `insufficient_history`로 분리 |
+| **2. 다음 발표·갱신 일정 (`schedule_state`)** | `on_schedule` \| `pending_release` \| `overdue` | `now <= next_expected_at`이면서 차기 발표 예정일 대기 중이면 `pending_release`(유효 관측치와 공존 가능), 일정 초과 시 `overdue` |
+| **3. 사용자 기기 연결 상태 (`client_sync_state`)** | `online_fresh` \| `offline_cached` \| `refresh_failed` \| `no_cache` | 브라우저·PWA에서 최신 공개 스냅샷 조회 성공 여부 및 오프라인 캐시 사용 상태 |
+
+> **경보 안전 규칙**: 필수 입력의 `data_validity != "valid"`이거나 `schedule_state == "overdue"`인 상태에서는 기존 경보를 정상 해제하지 않고, 이전 유효 판정과 판단 보류 사유를 표시한다.
+
+### 6.3 시계열 연산 및 파생지표 정밀 규칙
+1. **주기별 비교**:
+   - **일별**: `7 · 28 · 90일 전`을 목표일로 두고, 휴일이면 목표일 이전 가장 가까운 유효 관측치를 사용하며 실제 비교일(`compare_date`)을 저장한다. **`90일`과 `달력 3개월`을 구분**한다.
+   - **주별**: `1 · 4 · 13주 전` / **월별**: `전월 · 3개월 전 · 전년 동월` / **분기별**: `전분기 · 전년 동기`.
+   - **저빈도 일별 복제 금지**: 주·월·분기 지표를 일별로 복제(forward-fill)해 통계량을 계산하지 않는다.
+2. **급변 감지(Z-score)**: `z = (현재 변화량 − 과거 변화량 평균) / 과거 변화량 표준편차`. **현재 관측치를 기준 분포에서 제외**하고 표본 수·기간·단위를 저장한다. 표준편차가 `0`이거나 표본 부족 시 `null`. `abs(z)`는 급변 크기만 의미하며 위험 방향은 `risk_direction`으로 별도 표기.
+3. **금리·스프레드**: 원천이 `%` 단위이면 `Δbp = (현재 값 − 과거 값) × 100`.
+4. **백분위·과거 사례**: 실제 기간(`window`)과 관측 수(`n`)를 함께 표기. 미확보 위기는 공란 사유 표시, 사후 정점·저점은 사례 분석 전용.
+5. **연준 순유동성 추정치 (단일 정의 통일)**: `(WALCL - WDTGAL) / 1000 - RRPONTSYD` *(십억 달러, 세 항목 동일 수요일 검증 필수, 결측 시 임의 날짜 대입 금지, ‘추정치’ 명시. 참고: 2026-12-16 기준 `WTREGEN` 사용 시 \$5,890.132B vs `WDTGAL` 사용 시 \$5,815.409B로 \$74.723B 차이 발생)*.
+6. **시장 참여 폭(Breadth · IVV 근사)**: 현금·선물 제외 주식 종목 기준, 당일 종가 포함 SMA 대비 `close > sma` 집계. `constituents_as_of`, `price_adjustment`, `above_count`, `eligible_count`, `total_count` 저장 → **`above_ratio`**와 **`coverage_ratio`** 동시 표시.
+7. **재고회전일수(DIO)**: `((기초 재고 + 기말 재고) / 2) / 당분기 단독 매출원가 × 실제 분기 일수` *(누적 원가만 있으면 직전 누적 차감, 연결·사업부 범위 명시)*.
+
+### 6.4 저장소 구조 및 JSON 스키마 예시
 
 ```text
-data/
-├── curated/                    # Tier 3 수동/반자동 입력 (main 브랜치 관리, PR/커밋 시 스키마 자동 검증)
-│   ├── ism_pmi.json
-│   ├── sp500_eps.json
-│   ├── memory_prices.json
-│   ├── bigtech_capex.json
-│   ├── cloud_monetization.json
-│   ├── hbm_events.json
-│   └── kr_semi_export_prelim.json
-├── reference/                  # 과거 급락기 벤치마크 & 지표 메타데이터 정의서
-│   ├── indicators_catalog.json
-│   └── crisis_windows.json
-└── published/                  # GitHub Actions가 빌드하여 프론트엔드에 배포하는 정적 JSON
-    ├── manifest.json           # 전체 파이프라인 실행 시각, 지표별 성공/지연(stale) 상태
-    ├── summary.json            # Core 12 + 전체 지표 7대 표준 메타 값
-    ├── risk_signals.json       # 다중 리스크 체크리스트 & 공포 원인 분해 상태
-    └── series/
-        ├── hy_oas.json
-        ├── us10y_real.json
-        ├── sp500_above_200dma.json
-        └── ...
+guri-money-radar/
+├── SPECSHEET.md                       # 본 기획·기술 명세서 (v2.0)
+├── .github/workflows/
+│   └── pipeline-and-deploy.yml        # 수집·검증 → Allowlist 빌드 → Pages 배포 단일 체인
+├── data/
+│   ├── reference/
+│   │   ├── indicators_catalog.json    # 권리·이력·산식·해석 안내 단일 진실 공급원
+│   │   ├── learning_cases.json        # 사례 A·B 등 공개 학습 질문 정의
+│   │   └── crisis_windows.json        # 사례 분석용 과거 구간 정의
+│   ├── curated_public/                # 공개 허용 메타·질문·링크 전용 (제한 수치 금지)
+│   └── fixtures/                      # 가상 날짜·가상 수치 공개 테스트 픽스처
+├── local_state/                       # (.gitignore) 개인 PC 선택형 심화 저장소
+│   ├── raw_vintages/                  # Append-only 원천 이력
+│   ├── last_known_good/               # 직전 정상 스냅샷
+│   └── curated_private/               # 개인용 큐레이션 (ISM, FactSet, TrendForce 등)
+├── pipeline/                          # Python 3.12 ETL·검증·Allowlist 빌더
+└── web/                               # React 19 + TS + Vite + Tailwind + ECharts PWA
 ```
 
-#### `summary.json` 개별 지표 레코드 예시
+#### ① 가상 테스트 픽스처 예시 (`data/fixtures/synthetic_spread_summary.json`)
+> *공개 테스트 데이터는 가상 날짜와 가상 수치로 분리한다. (v1.0의 2026-12-17 HY 예제 오차 — 실제 −5bp / +19bp / +103bp — 수정 반영)*
+
+```json
+{
+  "snapshot_id": "snap_20990115T073000KST",
+  "decision_at": "2099-01-15T07:30:00+09:00",
+  "rule_version": "2.0.0",
+  "id": "synthetic_credit_spread",
+  "unit": "%",
+  "diff_unit": "bp",
+  "frequency": "daily",
+  "risk_direction": "higher_is_riskier",
+  "state": {
+    "data_validity": "valid",
+    "schedule_state": "on_schedule"
+  },
+  "period_start": "2099-01-14",
+  "observation_date": "2099-01-14",
+  "released_at": "2099-01-15T06:00:00+09:00",
+  "released_at_precision": "timestamp",
+  "first_seen_at": "2099-01-15T07:10:00+09:00",
+  "scheduled_at": "2099-01-15T07:05:00+09:00",
+  "available_at": "2099-01-15T07:20:00+09:00",
+  "next_expected_at": "2099-01-16T08:00:00+09:00",
+  "current_value": 4.15,
+  "comparisons": {
+    "7d": { "target_date": "2099-01-07", "compare_date": "2099-01-07", "prev_value": 4.20, "delta_bp": -5.0 },
+    "28d": { "target_date": "2098-12-18", "compare_date": "2098-12-18", "prev_value": 3.96, "delta_bp": 19.0 },
+    "90d": { "target_date": "2098-10-17", "compare_date": "2098-10-16", "prev_value": 3.12, "delta_bp": 103.0 }
+  },
+  "percentiles": {
+    "pct_5y": null,
+    "pct_5y_reason": "insufficient_history_3y_only",
+    "pct_3y": { "value": 64.2, "window": "3y", "n": 756 }
+  },
+  "velocity": {
+    "window": "3y",
+    "horizon": "28d",
+    "unit": "bp",
+    "sample_size": 730,
+    "excludes_current": true,
+    "zscore": 0.82
+  }
+}
+```
+
+#### ② 공개 빌드 `link_only` 지표 출력 예시 (`dist_public/data/summary.json`)
 ```json
 {
   "id": "hy_oas",
   "name": "미국 하이일드 스프레드 (HY OAS)",
-  "domain": "credit",
-  "is_core12": true,
-  "priority": 1,
-  "unit": "%p",
-  "frequency": "daily",
+  "publication_policy": "link_only",
+  "state": { "data_validity": "restricted_link_only", "schedule_state": "on_schedule" },
   "source": {
-    "provider": "FRED",
+    "provider": "FRED (ICE Data Indices)",
     "series_id": "BAMLH0A0HYM2",
-    "tier": 1,
-    "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
+    "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
+    "rights_url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"
   },
-  "status": "fresh",
-  "observation_date": "2026-12-17",
-  "release_date": "2026-12-18",
-  "fetched_at": "2026-12-20T07:30:00+09:00",
-  "current_value": 3.71,
-  "changes": {
-    "1w": { "abs": 0.08, "pct": 2.20 },
-    "4w": { "abs": 0.19, "pct": 5.40 },
-    "3m": { "abs": 0.34, "pct": 10.09 }
-  },
-  "percentile_5y": 42.6,
-  "velocity_4w_zscore": 0.65,
-  "zone": {
-    "label": "비교적 안정적 (3~4%p)",
-    "level": "normal"
-  },
-  "crisis_benchmarks": {
-    "gfc_2008_peak": 21.82,
-    "covid_2020_peak": 10.87,
-    "tightening_2022_peak": 5.99,
-    "yen_carry_2024_aug": 3.93
-  }
+  "checked_at": "2026-12-20"
 }
 ```
 
 ---
 
-## 5. 대시보드 화면 구성 및 UX 설계 (Information Architecture)
+## 7. 기술 스택 및 GitHub Actions CI/CD 배포 설계
 
-### 5.1 페이지 구조 (4개 핵심 뷰)
+### 7.1 기술 스택
+- **Frontend PWA**: React 19 + TypeScript + Vite (`base: '/guri-money-radar/'`) + Tailwind CSS + Apache ECharts + React Router (`HashRouter`) + IndexedDB (`idb`) + Web App Manifest / Service Worker (scope `/guri-money-radar/`)
+- **Data Pipeline**: Python 3.12 (`uv` + `pyproject.toml`), `httpx`, `pandas`, `numpy`, `yfinance`, `pykrx`, `openpyxl`, `pydantic`
 
-1. **`/` — Executive Overview (핵심 12개 지표 & 리스크 조기 경보)**
-   - **상단: 이중 목표 상태 배너**
-     - *좌측 — 시장 방향성 스냅샷*: S&P500 vs SOX 추세, Breadth(200DMA%), Forward EPS 추이, 실질금리 레벨을 한눈에 표시.
-     - *우측 — 하락 위험 조기 경보 체크리스트*: HY 스프레드(절대값 + 4주 급등 속도), NFCI, 신규실업수당 4주 평균(3개월 대비), S&P500 200DMA% 50% 하회 여부를 🟢/🟡/🔴 상태등으로 표시.
-   - **중단: 공포 원인 분해 매트릭스 (Fear Diagnosis Widget)**
-     - VIX·Fear&Greed가 급등/극단 구간에 진입했을 때, **HY 스프레드 + EPS 전망 + 신규 실업수당**이 안정인지 악화인지를 자동으로 대조해 *"심리적 과매도 가능성"* vs *"실물경제·신용 악화 가능성"*을 구분해 보여준다.
-   - **하단: Core 12 모니터링 테이블 & 스파크라인**
-     - 각 지표별 현재값, 1W/4W/3M 변화량, 5년 백분위 게이지, 변화 속도(Z-score) 배지, 과거 급락기 대비 거리, 클릭 시 상세 드로어(Drawer)로 장기 차트 및 출처 링크 열람.
-
-2. **`/macro` — 6대 거시·시장 영역 심화 뷰 (Domain Tabs)**
-   - **금리·유동성 탭**: 명목/실질금리 추이, 장단기 금리차, **연준 순유동성(`WALCL - TGA - ON RRP`)** 복합 차트.
-   - **신용시장 탭**: HY OAS 구간별 배경 밴드(`3/4/5/7/10%p`) 차트, BBB 스프레드, NFCI.
-   - **시장 내부 폭 탭**: S&P500 지수 vs `200DMA%`·`50DMA%` 오버레이 차트(다이버전스 강조), `RSP/SPY`·`IWM/SPY`·`SOXX/SPY` 상대 강도, A/D Line.
-   - **실물경제 탭**: 신규/계속 실업수당 4주 평균 추세, **ISM 신규주문 vs 재고 4분면(Quadrant) 궤적 차트**, 건축허가·핵심 자본재 수주·구리·유가.
-   - **실적·밸류에이션 탭**: S&P500 주가 vs Forward EPS(주가 = EPS × PER 분해 차트), EPS Revision 추이, 상위 종목 이익 기여 집중도 메모.
-   - **투자 심리·포지셔닝 탭**: Fear & Greed, VIX vs MOVE, FINRA Margin Debt YoY, CFTC COT 투기적 순포지션.
-
-3. **`/semi-ai` — 반도체·AI 산업 전용 콕핏 (Semiconductor & AI Cockpit)**
-   - **수급·모멘텀 바**: `SOX/S&P500` 상대 강도, 원/달러 환율, 외국인 KOSPI·삼성전자·SK하이닉스 20일/60일 누적 순매수.
-   - **AI 수요 & 수익화 패널**: MSFT·GOOGL·AMZN·META 분기 CAPEX 실적(자동) + 연간 가이던스(큐레이션) 바 차트, AWS·Azure·GCP 매출 성장률 및 영업이익률 비교.
-   - **메모리 사이클 패널**:
-     - 삼성전자·SK하이닉스·마이크론 **재고자산 & 재고회전일수(DIO)** 분기 추이(OpenDART + SEC EDGAR 자동 산출).
-     - **서버용 vs 소비자용 DRAM 고정거래/현물가격 및 NAND 가격 분리 차트** (TrendForce 기반).
-     - 한국 반도체 수출액 YoY (월중 10일·20일 잠정치 + 월간 확정치 통합 뷰).
-   - **HBM 이벤트 로그**: 주요 고객사 수주·인증·출하 전망 타임라인(출처 URL 링크 포함).
-
-4. **`/lab` — 과거 급락기 비교 & 실증 검증 랩 (Crisis Overlay & Validation Lab — Phase 3)**
-   - **과거 급락기 비교 뷰**: 현재 12대 지표의 백분위와 수치를 2008·2020·2022·2024 급락 직전/정점 스냅샷과 레이더/테이블로 비교.
-   - **Point-in-Time 검증 리포트 뷰**: Python 리서치 노트북에서 ALFRED Vintage 데이터로 산출한 각 지표별 향후 1M/3M/6M S&P500·SOX 수익률 및 MDD 조건부 분포 결과를 정적 차트로 게시.
-
-### 5.2 공통 UI/UX 가이드
-- **정보 밀도와 가독성**: 다크 모드 기본(라이트 모드 토글 지원), 숫자는 등폭 글꼴(`tabular-nums`) 적용, 긍정/경계/위험 색상과 아이콘 병행(색맹 접근성 고려).
-- **출처 투명성**: 모든 카드·차트 우측 상단에 `[출처명 · 최종 기준일 · 공식 사이트 바로가기 ↗]` 표시.
-- **지연(Stale) 경고**: 업데이트 주기를 초과한 데이터는 노란색 `Stale (N일 지연)` 배지로 즉시 인지 가능하게 표시.
+### 7.2 워크플로 구성 (`GITHUB_TOKEN` 연쇄 제한 대응)
+`GITHUB_TOKEN`으로 만든 커밋은 후속 `on: push` 워크플로를 트리거하지 않으므로, **단일 워크플로 내 `needs` 의존 잡 또는 재사용 워크플로(`workflow_call`) 직접 호출**로 연결한다.
+- **트리거**:
+  1. `schedule`: 정기 수집 *(예약 지연·누락 시 프론트엔드가 현재 시각과 `next_expected_at`을 비교해 자가 경고)*
+  2. `push.paths`: 기본 브랜치(`main`)의 `data/curated_public/**`, `data/reference/**`, `web/**`, `pipeline/**` 변경 시 자동 실행
+  3. `workflow_dispatch`: 수동 즉시 실행 전용
+- **Job 체인**: `collect_and_validate`(영속 `state` 복구 → 수집·검증 → 통과 시 원자적 `state` 교체 → Allowlist 공개 JSON 아티팩트 생성) → `build_public_pwa` (`needs: collect_and_validate`) → `deploy_pages` (`needs: build_public_pwa`, `actions/deploy-pages`)
 
 ---
 
-## 6. 기술 스택 및 저장소 구조
+## 8. 투자 응용 연구 및 경보 효과 검증 프로토콜 (Phase 3)
 
-### 6.1 기술 스택
-| 레이어 | 선정 기술 | 선정 이유 |
+방향성 및 하락 위험 분석은 해석 훈련을 실제 투자 문제에 적용하는 연구 기능으로 유지하며, 아래 기준을 검증 출발점으로 삼는다.
+
+1. **방향성 검증**: 신호 확정(`available_at`) 이후 다음 거래 가능 시점부터 **21 · 63 · 126거래일 수익률**의 **중앙값, 하위 10% 값, 양의 수익률 비중**을 동일 기간 전체 분포와 비교한다.
+2. **목적자금 위험 검증 (2가지 지표 분리)**:
+   - 다음 거래 가능 시점 기준 가격 대비 **63거래일 이내 최저 종가 수익률이 −10% 이하**인지 측정한다.
+   - 미래 구간 내 **고점 대비 저점 최대 낙폭(MDD)**을 별도 산출한다 *(예: `100 → 120 → 105`이면 시작가 포함 기준가 대비 최저 수익률 `0%`, 구간 MDD `−12.5%`)*.
+3. **비교 대상(Baseline)**: 동일 기간·동일 지수·동일 정보 시점에서 ① 무조건 발생률, ② 지수 200일선 단독, ③ 신용 지표 단독, ④ 복합 규칙을 비교하며, **공통 기간**과 **독립 하락 사건 수**를 함께 보고한다.
+4. **사건 단위 평가**: 연속 경보를 1건으로 병합하고, 하락 사건 시작·종료 및 경보 연결 규칙을 사전 고정한다. 보고 지표는 **사건별 포착률, 오경보 건수/년, 첫 경보→기준 하락 도달 거래일 수, 경보 유지 일수 비율**이며, **이미 하락한 뒤 발생한 경보는 선행 경보로 집계하지 않는다.**
+5. **순차 시간 분할 및 누수 방지**: 과거→미래 순차 분할 시 검증 시작 시점에 결과가 미확정인 학습 표본은 제외(Purging)하고, 마지막 평가 구간은 임계값 조정에 사용하지 않는다. **분석 전 고른 조건과 결과를 본 뒤 바꾼 조건을 구분**하며, 위기 사례가 드물 때는 사건별 결과를 공개하고 일반화를 유보한다.
+6. **원화 기준 선택 기능**: 미국 자산의 달러 수익률과 원·달러 변동을 동일 시각에 맞춰 `(1 + 달러 수익률) × (1 + 원·달러 변동률) − 1`로 구분 제시한다. *(개인별 필요자금·계좌 잔액은 공개 빌드에 포함하지 않는다.)*
+
+---
+
+## 9. 개발 단계, 인수 기준(AC-01 ~ AC-20) 및 학습 확인 방법
+
+### 9.1 첫 릴리스 시연 시나리오
+> 아이폰에서 **사례 A(금리 질문)**를 열고 첫 생각을 남긴다. **공개 질문 링크**를 갤럭시 폴드에서 열어 같은 기준일의 근거를 본다. 폴드를 펼쳐 다른 해석을 작성한다. 각자 새 관측치를 연 뒤 자신의 최초 기록을 복기한다. **두 기기 모두 PC 접속 없이 완료하고 서로의 메모가 노출되지 않아야 한다.**
+
+### 9.2 3단계 개발 로드맵
+
+| 단계 | 개발 범위 | 다음 단계로 넘어가는 완료 기준 |
 | :--- | :--- | :--- |
-| **Frontend** | React 19 + TypeScript + Vite | 빠른 정적 빌드, GitHub Pages 친화적, 생태계 안정성 |
-| **Styling** | Tailwind CSS | 높은 정보 밀도의 금융 대시보드 레이아웃을 일관되게 빠르게 구현 |
-| **Charting** | Apache ECharts (`echarts`) | 금융 시계열, 다중 Y축, 구간 배경 밴드(HY OAS), 4분면 궤적(ISM), 줌/브러시 기능 강력 |
-| **Routing** | React Router (`HashRouter`) | GitHub Pages 서브패스(`/guri-money-radar/`) 환경에서 새로고침 404 문제 원천 방지 |
-| **Data Pipeline** | Python 3.12 (`uv` + `pyproject.toml`), `httpx`, `pandas`, `numpy`, `yfinance`, `pykrx`, `openpyxl`, `pydantic` | 금융·공공 API 연동 및 수치 연산·스키마 검증에 최적 |
-| **CI/CD & Hosting** | GitHub Actions + GitHub Pages | 완전 무료 자동화 스케줄 수집 + 정적 사이트 무중단 배포 |
+| **Phase 1 · 한 질문을 완주** | 공개 허용 자료(`DGS10`·`DFII10`·`T10YIE`·`IC4WSA`·`NFCI`) + 권리 Allowlist(`link_only` 분리) + 영속 버전 이력 + **사례 A** + **오늘·탐색·내 기록·복기** 4탭 + 공개 질문 링크 + PWA(iPhone/Fold) + IndexedDB 저장·백업·복원 + 통합 GitHub Actions 배포 | 두 휴대폰에서 **당시 근거 → 첫 해석 → 대안 → 새 근거 → 수정 이유**를 하나의 기록으로 다시 열 수 있다 (AC-01~05, 07, 11~20 충족) |
+| **Phase 2 · 다른 상황에 적용** | **사례 B(반도체 수출 금액·단가·물량 분해)**, 지표 도움말(측정 대상·흔한 오독·같이 볼 자료), 질문별 기간 변경, Breadth(IVV 근사)·순유동성 추정치·반도체 상대 강도·한국 수출(품목/구간/조업일수 분리)·고정 연도 EPS, 수동 입력 주기(`last_checked_at`/`next_expected_at`) 및 갱신 대기 표시 | 다른 산업 자료에도 금액과 물량을 구분해 설명하고, 확인할 수 없는 부분을 명시할 수 있다 (AC-06, 08 추가 충족) |
+| **Phase 3 · 직접 실험** | 과거 날짜 이후 차트를 가리는 복습 모드(Blind Replay), 조건별 분포·표본 수·시차 비교, SEC EDGAR + OpenDART 공시 비교(CAPEX 기준 분리·클라우드 부문명·DIO), Section 8 방향·급락 경보 실증 검증 및 원화 분해 뷰 | 분석 전 고른 조건과 사후 변경 조건을 구분하고, 반례와 적용 한계를 재현할 수 있다 (AC-09, 10 추가 충족) |
 
-### 6.2 프로젝트 디렉토리 구조 (안)
-```text
-guri-money-radar/
-├── SPECSHEET.md                    # 본 기획·기술 명세서
-├── README.md                       # 실행·배포·API 키 발급 가이드
-├── .github/
-│   └── workflows/
-│       ├── update-data.yml         # 일/주/월 스케줄 데이터 수집 & 검증 파이프라인
-│       └── deploy-pages.yml        # Vite 빌드 & GitHub Pages 배포
-├── pipeline/                       # Python 데이터 수집·연산 엔진
-│   ├── pyproject.toml
-│   ├── src/guri_money_radar/
-│   │   ├── config.py               # 지표 카탈로그 & API 환경변수
-│   │   ├── fetchers/
-│   │   │   ├── fred.py             # FRED & ALFRED Vintage 수집기
-│   │   │   ├── treasury.py         # 미 재무부 Daily TGA 수집기
-│   │   │   ├── market_prices.py    # Yahoo Finance 시세 & S&P500 Breadth 자체 산출
-│   │   │   ├── sec_edgar.py        # SEC XBRL (빅테크 CAPEX, 마이크론 재고/매출원가)
-│   │   │   ├── opendart.py         # 삼성전자·SK하이닉스 재무제표/DIO
-│   │   │   ├── korea_macro.py      # 관세청 OpenAPI(HS 8542), ECOS(환율/수출물가), KRX 외국인 수급
-│   │   │   ├── positioning.py      # CFTC Socrata API, FINRA Margin XLSX, CBOE VIX CSV
-│   │   │   └── curated.py          # Tier 3 수동 JSON 로더 & Pydantic 검증
-│   │   ├── analytics/
-│   │   │   ├── metrics.py          # 1W/4W/3M 변화량, 5Y 백분위, 변화 속도(Z-score)
-│   │   │   ├── breadth.py          # 200DMA%, 50DMA%, A/D Line, 52W High-Low 산출
-│   │   │   ├── risk_rules.py       # 다중 리스크 체크리스트 & 공포 원인 분해
-│   │   │   └── backtest_pit.py     # (Phase 3) Point-in-Time 1M/3M/6M 수익률·MDD 검증
-│   │   └── build_published.py      # 정적 JSON 산출물 생성 엔트리포인트
-│   └── tests/                      # 스키마 검증·계산 정확도 유닛 테스트
-├── data/
-│   ├── curated/                    # Tier 3 수동/반자동 입력 JSON
-│   ├── reference/                  # 지표 정의서 & 과거 급락기 벤치마크
-│   └── published/                  # 대시보드 소비용 최종 JSON (로컬/배포)
-└── web/                            # React + Vite 프론트엔드
-    ├── package.json
-    ├── vite.config.ts              # base: '/guri-money-radar/' 설정
-    └── src/
-        ├── pages/                  # Overview, MacroDomains, SemiAICockpit, ResearchLab
-        ├── components/             # KpiCard, SignalMatrix, EChartsWrappers, SourceBadge
-        └── hooks/                  # usePublishedData (JSON fetch & 타입 안전성)
-```
+> *학습 흐름이 자리 잡을 때까지 전 지표 수집, 매매 신호 모델, AI 자동 시황, 계정 간 동기화는 첫 배포의 선행 조건으로 두지 않는다.*
 
-### 6.3 GitHub Actions 스케줄 설계
-- **일별 미국장 마감 후 (`cron: '30 22 * * 1-5'` UTC / KST 07:30 화~토)**: FRED, 미 재무부 TGA, CBOE VIX, Yahoo Finance 시세, S&P500 Breadth 산출, CFTC/FINRA 최신 체크.
-- **일별 한국장 마감 후 (`cron: '30 7 * * 1-5'` UTC / KST 16:30 월~금)**: KRX 외국인 수급(KOSPI·삼성전자·하이닉스), ECOS 환율, 관세청 월간 수출 API 체크.
-- **수동 실행 (`workflow_dispatch`)**: Tier 3 큐레이션 JSON(ISM, FactSet, TrendForce, 10/20일 반도체 수출 잠정치, 빅테크 가이던스) 커밋 시 즉시 재빌드 & Pages 재배포 트리거.
+### 9.3 인수 테스트 20개 (Acceptance Criteria)
+
+#### A. 데이터 권리 · 시점 · 연산 · 검증 회귀 기준 (v1.1 유지: AC-01 ~ AC-10)
+| ID | 입력 또는 상황 | 통과 기준 |
+| :---: | :--- | :--- |
+| **AC-01** | 공개 빌드에 `link_only` 지표 포함 | 허용 링크와 메타데이터만 남고 공개 JSON·차트·공개 테스트 파일 어디에도 원값·파생값이 없음 |
+| **AC-02** | 최근 3년 이력만 있는 지표에 5년 백분위 요청 | `pct_5y`는 `null`(사유 기록), 3년 값은 `pct_3y` 별도 라벨과 표본 수(`n`)로 표시 |
+| **AC-03** | 오전 `decision_at` 화면 생성 후 오후에 같은 관측일 정정치 수집 | 오전 화면을 다시 생성해도 값이 변하지 않음 (`available_at <= decision_at`) |
+| **AC-04** | 전주 `4.20%p`, 현재 `4.15%p`인 가상 스프레드 | `−5bp`로 정확히 표시 |
+| **AC-05** | 과거 변화량 평균 `2`, 표준편차 `3`, 이번 변화량 `8` (현재 제외) | Z-score `2.0`. 과거 표준편차가 `0`이거나 표본 부족 시 `null`(계산 보류) |
+| **AC-06** | 전체 주식 500종목 중 유효 200거래일 490종목, 상회 245종목 | 상회 비율 `50.0%`, 관측 가능 비율 `98.0%`를 각각 표시 |
+| **AC-07** | 필수 입력이 만료(`overdue`/`fetch_failed`)된 상태로 새 경보 판정 | 정상 해제하지 않고 이전 유효 판정과 판단 보류 사유 표시 |
+| **AC-08** | 1~10일과 1~20일 한국 반도체 수출 누계가 함께 도착 | 두 누계를 별도 보존하며 합산하지 않고 각각 전년 동일 구간 비교 |
+| **AC-09** | 분기 현금 PP&E 지출과 연간 리스 포함 CAPEX 가이던스 입력 | 집계 기준 불일치로 달성률 계산 보류(`null` + 사유) |
+| **AC-10** | 63거래일 뒤 결과가 평가 구간에 걸치는 학습 표본 | 학습 및 임계값 조정 표본에서 제외(Purging) |
+
+#### B. 학습 흐름 · 모바일 실기기 · 프라이버시 · PWA 기준 (v2.0 신설: AC-11 ~ AC-20)
+*(실기기 검증 결과는 **모델 · OS · 브라우저 · 실행 모드(탭 vs 홈 화면 PWA)**와 함께 기록한다.)*
+
+| ID | 시험 장면 | 통과 기준 |
+| :---: | :--- | :--- |
+| **AC-11** | 원자료부터 해석까지 | 단위·비교일·출처를 열 수 있고, 사용자가 쓴 추론과 자동 첨부된 사실이 시각적으로 별도 표시됨 |
+| **AC-12** | 경쟁 가설에 필요한 자료가 없음 | ‘판단 보류’와 부족한 자료를 기록할 수 있으며, 강제적인 상승·하락 선택이 없음 |
+| **AC-13** | 원자료 정정 후 복기 | 당시 값·최초 해석을 유지하고 정정치와 새 해석을 나란히 볼 수 있음 |
+| **AC-14** | iPhone Safari 탭과 홈 화면 웹앱에서 각각 실행 | 두 환경 모두 한글 입력, 키보드 닫기, 초안 저장, 동일 환경 재실행이 가능하며 하단 버튼이 가려지지 않음 |
+| **AC-15** | Galaxy Z Fold 삼성 인터넷·Chrome에서 작성 중 펼치기·접기·분할 화면 | 지표·기간·선택일·저장된 초안이 보존되며, 재시작 시 복구되고 차트가 잘리지 않음 |
+| **AC-16** | 좁은 화면(320 CSS px)과 큰 글자 확대 | 페이지 전체 가로 스크롤 없이 질문·값·단위·기록 버튼을 사용할 수 있고, 차트의 모든 핵심 수치를 표에서도 읽을 수 있음 |
+| **AC-17** | 서로 다른 휴대폰에서 공개 질문 링크 열기 | 동일한 공개 기준일로 열리거나 보관 만료 사유가 표시됨. 개인 답변은 링크·공개 파일·네트워크 요청에 포함되지 않음 |
+| **AC-18** | 비행기 모드 → 초안 입력 → 재연결 → 새 버전 배포 | 기존 자료의 기준 시각과 오프라인 상태를 표시하며, 작성 내용과 이전 일지가 보존됨(강제 새로고침 없음) |
+| **AC-19** | 빈 환경에 개인 백업 파일을 두 번 가져오기 | 원본·복기 연결이 온전히 복원되고 중복 생성되지 않음. 손상된 파일은 기존 기록을 변경하지 않음 |
+| **AC-20** | GitHub Pages 하위 경로(`/guri-money-radar/`) 직접 진입·새로고침·홈 화면 실행 | 루트 경로 404나 아이콘·데이터 누락이 없으며, 같은 호스트 타 프로젝트의 캐시를 변경하지 않음 |
+
+### 9.4 실제로 해석하는 힘이 늘었는지 확인하는 방법 (4주 전후 비교)
+첫 사용 시점과 4주 뒤(사용성 실험 제안 기간)에 난이도가 비슷한 **처음 보는 사례**를 하나씩 고른다(이후 가격과 해설은 가려 둠). 두 사용자가 각자 아래 4가지 질문에 답한 뒤 본인의 전후 기록을 직접 비교한다.
+
+1. 숫자가 무엇을 측정하고, 어떤 단위와 기간으로 비교됐는지 설명했는가?
+2. 확인한 사실, 추정한 원인, 아직 모르는 부분을 구분했는가?
+3. 내 설명과 다른 설명을 하나씩 세우고, 둘을 가를 자료를 골랐는가?
+4. 새로운 근거를 접한 뒤 어떤 문장을 왜 고쳤는지 설명했는가?
+
+- *판단 원칙*: 점수 합산이나 두 사람 간 순위는 두지 않는다. 사용자가 반복해서 막히는 질문을 다음 화면·가이드 개선의 근거로 삼는다.
 
 ---
 
-## 7. 단계별 개발 로드맵 (Phased Execution Plan)
+## 10. 사전 준비 체크리스트
 
-### Phase 1 — MVP: Core 12 모니터링 & GitHub Pages 자동 배포
-- [ ] 저장소 초기화 (`pipeline/` + `web/` + GitHub Actions 워크플로우)
-- [ ] Tier 1 핵심 Fetcher 구현: FRED (`BAMLH0A0HYM2`, `DFII10`, `VIXCLS`, `IC4WSA`, `DEXKOUS`, `SP500`), 관세청 HS `8542`, ECOS 환율
-- [ ] Tier 2 핵심 Fetcher 구현: `^SOX/^GSPC`, `SOXX/SPY` 및 **S&P500 전 종목 기반 200일선 위 종목 비율 자체 산출 엔진**
-- [ ] Tier 3 Curated JSON 스키마 및 초기 데이터 구축 (ISM, FactSet EPS, DRAM 가격, 빅테크 CAPEX 가이던스, 월중 반도체 수출 잠정치)
-- [ ] 7대 표준 메타 지표 연산 엔진(1W/4W/3M, 5Y 백분위, 변화 속도, 과거 급락기 벤치마크) 및 유닛 테스트
-- [ ] **Executive Overview + Core 12 대시보드** UI 구현 및 GitHub Pages 자동 배포 완료
+### 10.1 무료 API 키 (GitHub Actions Secrets / 로컬 `.env`)
+1. **FRED API Key** (`fred.stlouisfed.org` — Phase 1 필수)
+2. **한국은행 ECOS API Key** (`ecos.bok.or.kr` — Phase 2)
+3. **공공데이터포털 OpenAPI Key** (`data.go.kr` — `관세청_품목별 수출입실적(GW)`, Phase 2)
+4. **금감원 OpenDART API Key** (`opendart.fss.or.kr` — Phase 3)
+5. **KRX Open API Key** *(선택, 미발급 시 `pykrx` 보조 — Phase 3)*
+6. *(키 불필요)* 미 재무부 Fiscal Data API, SEC EDGAR API (`User-Agent` 이메일 기입), CFTC Socrata API, CBOE 공식 CSV
 
-### Phase 2 — 7대 영역 완전 확장 & 반도체·AI 콕핏
-- [ ] 영역 1~6 확장 Fetcher 구현: 미 재무부 일별 TGA & Net Liquidity, NFCI, BBB 스프레드, CFTC COT Socrata, FINRA Margin XLSX, A/D Line, 52W High-Low, `RSP/SPY`, `IWM/SPY`, 구리/유가/건축허가/핵심자본재
-- [ ] **SEC EDGAR XBRL + OpenDART 자동화**: 빅테크 4사 확정 CAPEX 및 삼성전자·SK하이닉스·마이크론 재고자산/DIO 자동 산출
-- [ ] KRX Open API / `pykrx` 외국인 KOSPI·삼성전자·SK하이닉스 누적 순매수 연동
-- [ ] **6대 거시 영역 탭 + 반도체·AI 전용 콕핏 + 공포 원인 분해 매트릭스** UI 완성
-
-### Phase 3 — Point-in-Time 실증 검증 & 리스크 조기 경보 고도화
-- [ ] FRED/ALFRED Vintage(`realtime_start`/`realtime_end`) 기반 과거 시점 복원 파이프라인 구축
-- [ ] 각 지표(및 조합)의 향후 **1개월·3개월·6개월 S&P500/SOX 수익률 및 최대 낙폭(MDD)** 실증 검증 리서치 파이프라인 작성
-- [ ] 검증 결과를 바탕으로 경보 임계치·변화 속도 기준 튜닝 및 `/lab` 검증 리포트 뷰 추가
-
----
-
-## 8. 운영 리스크 및 대응 방안
-
-| 리스크 | 원인 | 대응 방안 |
-| :--- | :--- | :--- |
-| **GitHub Actions IP 차단** | `yfinance`, `pykrx`, CNN 비공식 JSON은 클라우드 IP에서 간헐적 Rate-limit/403 발생 가능 | 요청 간격 조절 + Exponential Backoff 재시도 + 직전 정상 데이터 유지(`stale` 배지) + 필요 시 로컬 실행 후 `data` 브랜치 푸시 Fallback 스크립트 제공 |
-| **라이선스 및 재배포 이슈** | ISM, FactSet, TrendForce 등은 유료/저작권 보호 데이터 포함 | 본 프로젝트는 **개인 투자 모니터링 목적**으로 설계. 공개 저장소(Public Repo) 사용 시 유료 원문/대량 시계열 재배포를 지양하고, 핵심 요약 지표·출처 링크 중심 또는 Private Repo(+ GitHub Pro Pages / Cloudflare Pages) 운영 검토 |
-| **지표 발표 시차·휴장일 불일치** | 미국·한국 공휴일 차이, 월간/분기 지표의 발표 지연(Lag) | 모든 레코드에 `observation_date`(기준 시점)와 `release_date`(실제 발표일)를 분리 저장하고 UI에 명시 |
-| **S&P500 구성종목 변경(생존 편향)** | 지수 편출입으로 과거 자체 Breadth 계산에 미세 오차 발생 | Phase 1~2는 현재 구성종목 기준 일별 스냅샷을 매일 누적 저장하여 앞으로의 이력은 편향 없이 축적; 과거 구간은 TradingView/StockCharts 대비 ±1~2%p 참고 오차 명시 |
-| **Tier 3 수동 입력 피로도** | 월간/분기 큐레이션 지표 업데이트가 번거로우면 방치 위험 | 업데이트 주기를 월 1~2회(매월 초 ISM/수출, 월말 DRAM, 분기 실적 시즌)로 최소화하고, GitHub Issue Form 또는 간단 CLI 스크립트(`uv run mr-curate`)로 1분 내 입력·검증되도록 자동화 |
-
----
-
-## 9. 사전 준비 체크리스트 (개발 착수 전)
-
-개발을 시작하기 전에 아래 무료 API 키를 발급해 두면 Phase 1~2 파이프라인을 바로 연결할 수 있다.
-1. **FRED API Key** (`fred.stlouisfed.org` — 즉시 무료 발급)
-2. **한국은행 ECOS API Key** (`ecos.bok.or.kr` — 무료 발급)
-3. **공공데이터포털 OpenAPI Key** (`data.go.kr` — `관세청_품목별 수출입실적(GW)` 활용 신청, 자동 승인)
-4. **금감원 OpenDART API Key** (`opendart.fss.or.kr` — 무료 발급, Phase 2)
-5. **KRX Open API Key** *(선택)* (`openapi.krx.co.kr` — 미발급 시 `pykrx`로 Phase 2 우선 구현 가능)
-6. *(키 불필요)* 미 재무부 Fiscal Data API, SEC EDGAR API (`User-Agent`에 본인 이메일 기입), CFTC Socrata API, CBOE 공식 CSV
+### 10.2 실기기 테스트 환경 (Phase 1 완료 기준 검증용)
+- **iPhone 16 Pro**: Safari 탭 + 홈 화면 웹앱(PWA)
+- **Galaxy Z Fold8**: 삼성 인터넷 + Chrome (접은 화면 · 펼친 화면 · 분할 화면 · 회전)
