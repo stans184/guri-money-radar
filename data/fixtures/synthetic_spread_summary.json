@@ -1,0 +1,41 @@
+{
+  "snapshot_id": "snap_20990115T073000KST",
+  "decision_at": "2099-01-15T07:30:00+09:00",
+  "rule_version": "2.0.0",
+  "id": "synthetic_credit_spread",
+  "unit": "%",
+  "diff_unit": "bp",
+  "frequency": "daily",
+  "risk_direction": "higher_is_riskier",
+  "state": {
+    "data_validity": "valid",
+    "schedule_state": "on_schedule"
+  },
+  "period_start": "2099-01-14",
+  "observation_date": "2099-01-14",
+  "released_at": "2099-01-15T06:00:00+09:00",
+  "released_at_precision": "timestamp",
+  "first_seen_at": "2099-01-15T07:10:00+09:00",
+  "scheduled_at": "2099-01-15T07:05:00+09:00",
+  "available_at": "2099-01-15T07:20:00+09:00",
+  "next_expected_at": "2099-01-16T08:00:00+09:00",
+  "current_value": 4.15,
+  "comparisons": {
+    "7d": { "target_date": "2099-01-07", "compare_date": "2099-01-07", "prev_value": 4.20, "delta_bp": -5.0 },
+    "28d": { "target_date": "2098-12-18", "compare_date": "2098-12-18", "prev_value": 3.96, "delta_bp": 19.0 },
+    "90d": { "target_date": "2098-10-17", "compare_date": "2098-10-16", "prev_value": 3.12, "delta_bp": 103.0 }
+  },
+  "percentiles": {
+    "pct_5y": null,
+    "pct_5y_reason": "insufficient_history_3y_only",
+    "pct_3y": { "value": 64.2, "window": "3y", "n": 756 }
+  },
+  "velocity": {
+    "window": "3y",
+    "horizon": "28d",
+    "unit": "bp",
+    "sample_size": 730,
+    "excludes_current": true,
+    "zscore": 0.82
+  }
+}

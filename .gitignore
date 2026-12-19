@@ -1,0 +1,28 @@
+# --- 개인 PC 선택형 심화 저장소 (공개 저장소에 절대 커밋 금지) ---
+local_state/
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+pipeline/.uv-cache/
+
+# --- 빌드 산출물 (CI에서만 생성) ---
+dist_public/
+state/
+web/node_modules/
+web/dist/
+web/public/data/
+web/coverage/
+
+# --- OS / 편집기 ---
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,56 @@
+{
+  "schema_version": "2.0.0",
+  "usage": "case_analysis_only",
+  "notice": "사후에 확정된 정점·저점은 사례 분석 전용이다. 신호 검증의 입력이나 임계값 조정에 사용하지 않는다.",
+  "reference_index": "S&P 500 종가 기준 정점·저점 (공개 일반 사실)",
+  "windows": [
+    {
+      "id": "gfc_2007_2009",
+      "name": "글로벌 금융위기",
+      "peak_date": "2007-10-09",
+      "trough_date": "2009-03-09",
+      "tags": ["credit", "banking", "recession"],
+      "data_availability_note": "HY/BBB OAS는 FRED 3년 롤링 제한으로 공개·로컬 모두 원자료 미확보 → 해당 구간 신용 지표 공란 사유 표시. DFII10·NFCI·IC4WSA는 사용 가능."
+    },
+    {
+      "id": "us_downgrade_2011",
+      "name": "미국 신용등급 강등·유럽 재정위기",
+      "peak_date": "2011-04-29",
+      "trough_date": "2011-10-03",
+      "tags": ["sovereign", "europe"],
+      "data_availability_note": "S&P 500 FRED 일별 10년 제한으로 결과지수 이력 미확보 가능 → 사용 가능 기간 교집합 표시."
+    },
+    {
+      "id": "china_oil_2015_2016",
+      "name": "위안화 절하·유가 급락",
+      "peak_date": "2015-05-21",
+      "trough_date": "2016-02-11",
+      "tags": ["china", "oil", "credit"],
+      "data_availability_note": "S&P 500 FRED 일별 10년 제한 경계 구간."
+    },
+    {
+      "id": "q4_2018",
+      "name": "2018년 4분기 긴축 우려",
+      "peak_date": "2018-09-20",
+      "trough_date": "2018-12-24",
+      "tags": ["policy", "rates"],
+      "data_availability_note": "HY/BBB OAS 3년 제한으로 원자료 미확보."
+    },
+    {
+      "id": "covid_2020",
+      "name": "코로나19 충격",
+      "peak_date": "2020-02-19",
+      "trough_date": "2020-03-23",
+      "tags": ["pandemic", "liquidity", "credit"],
+      "data_availability_note": "HY/BBB OAS 3년 제한으로 원자료 미확보."
+    },
+    {
+      "id": "inflation_2022",
+      "name": "2022년 인플레이션·급속 긴축",
+      "peak_date": "2022-01-03",
+      "trough_date": "2022-10-12",
+      "tags": ["inflation", "rates"],
+      "data_availability_note": "HY/BBB OAS 3년 제한으로 원자료 미확보 (2026년 기준)."
+    }
+  ]
+}

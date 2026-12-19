@@ -1,0 +1,51 @@
+{
+  "schema_version": "2.0.0",
+  "description": "한국 반도체 수출 (공공기관 보도자료 수동 큐레이션). 월간(산업통상부 ICT 수출입 동향)과 월중 누계(관세청 1~10일·1~20일 잠정)는 별도 시리즈로 보존하며 서로 합산하지 않는다.",
+  "last_checked_at": "2026-12-20T09:00:00+09:00",
+  "monthly": {
+    "indicator_id": "kr_semis_exports_monthly",
+    "unit": "억 달러",
+    "scope": "산업통상부 ICT 수출입 동향 '반도체' 품목 정의 (HS 8542/854232 통관 범위와 다름)",
+    "next_expected_at": "2027-01-15T11:00:00+09:00",
+    "next_expected_note": "통상 익월 중순 발표 — 예상일(추정)",
+    "entries": [
+      {
+        "entry_id": "motir_ict_2026_11_oct",
+        "period": "2026-10",
+        "period_start": "2026-10-01",
+        "observation_date": "2026-10-31",
+        "value": 564.7,
+        "source_url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/172539/view?mno=&pageIndex=1",
+        "source_doc": "산업통상부 2026년 11월 ICT 수출입 동향 (전월 비교값)",
+        "released_at": null,
+        "released_at_precision": "unknown",
+        "first_seen_at": "2026-12-20T09:00:00+09:00",
+        "working_days": null,
+        "revision_of": null
+      },
+      {
+        "entry_id": "motir_ict_2026_11_nov",
+        "period": "2026-11",
+        "period_start": "2026-11-01",
+        "observation_date": "2026-11-30",
+        "value": 630.0,
+        "source_url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/172539/view?mno=&pageIndex=1",
+        "source_doc": "산업통상부 2026년 11월 ICT 수출입 동향",
+        "released_at": null,
+        "released_at_precision": "unknown",
+        "first_seen_at": "2026-12-20T09:00:00+09:00",
+        "working_days": null,
+        "revision_of": null
+      }
+    ]
+  },
+  "partial": {
+    "indicator_id": "kr_semis_exports_partial",
+    "unit": "억 달러",
+    "scope": "관세청 월중 수출입 현황(잠정) 반도체",
+    "windows_allowed": ["1-10", "1-20"],
+    "next_expected_at": "2027-01-11T09:00:00+09:00",
+    "next_expected_note": "관세청 1~10일 잠정치는 통상 매월 11일 전후 발표 — 예상일(추정)",
+    "entries": []
+  }
+}
