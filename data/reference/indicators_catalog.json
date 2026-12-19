@@ -57,7 +57,7 @@
       "value_decimals": 2,
       "formula_spec": null,
       "risk_direction": "context_dependent",
-      "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
     {
@@ -100,7 +100,7 @@
       "value_decimals": 2,
       "formula_spec": null,
       "risk_direction": "context_dependent",
-      "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
     {
@@ -146,7 +146,7 @@
       "value_decimals": 2,
       "formula_spec": "DGS10 - DFII10",
       "risk_direction": "two_sided",
-      "release": { "kind": "daily_next_bd", "local_time": "16:05", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "16:05", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
     {
@@ -282,7 +282,7 @@
       "formula_spec": null,
       "risk_direction": "higher_is_riskier",
       "reference_bands": ["<3", "3~4", "4~5", "5~7", "7~10", ">=10"],
-      "release": { "kind": "daily_next_bd", "local_time": "08:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "08:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": true,
       "alert_role": "credit"
     },
@@ -320,7 +320,7 @@
       "value_decimals": 2,
       "formula_spec": null,
       "risk_direction": "context_dependent",
-      "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
     {
@@ -358,7 +358,7 @@
       "value_decimals": 2,
       "formula_spec": "DGS10 - DGS2",
       "risk_direction": "context_dependent",
-      "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
     {
@@ -437,6 +437,7 @@
     },
     {
       "id": "wtregen",
+      "headline_eligible": false,
       "name": "미 재무부 일반계정 TGA (주간 평균)",
       "short_name": "TGA 주간 평균",
       "topic": "rates_liquidity",
@@ -506,7 +507,7 @@
       "value_decimals": 3,
       "formula_spec": null,
       "risk_direction": "context_dependent",
-      "release": { "kind": "daily_same_day", "local_time": "13:15", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_same_day", "local_time": "13:15", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
     {
@@ -696,7 +697,7 @@
       "value_decimals": 2,
       "formula_spec": null,
       "risk_direction": "two_sided",
-      "release": { "kind": "daily_next_bd", "local_time": "12:00", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 96 },
+      "release": { "kind": "daily_next_bd", "local_time": "12:00", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 96 },
       "required_for_alerts": false
     },
     {
@@ -735,7 +736,7 @@
       "value_decimals": 2,
       "formula_spec": null,
       "risk_direction": "higher_is_riskier",
-      "release": { "kind": "daily_next_bd", "local_time": "08:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "08:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
     {
@@ -774,7 +775,7 @@
       "value_decimals": 2,
       "formula_spec": null,
       "risk_direction": "lower_is_riskier",
-      "release": { "kind": "daily_next_bd", "local_time": "08:00", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "08:00", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
     {
@@ -812,7 +813,7 @@
       "formula_spec": null,
       "risk_direction": "higher_is_riskier",
       "volatility_condition": { "direction": "up_is_fear", "rule": "1일 상승폭 z-score ≥ 2 또는 수준 ≥ 30" },
-      "release": { "kind": "daily_next_bd", "local_time": "08:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
+      "release": { "kind": "daily_next_bd", "local_time": "08:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false,
       "alert_role": "volatility"
     },
@@ -851,7 +852,7 @@
       "formula_spec": null,
       "risk_direction": "lower_is_riskier",
       "volatility_condition": { "direction": "down_is_fear", "rule": "5일 하락폭 ≥ 15점 또는 수준 ≤ 25" },
-      "release": { "kind": "daily_next_bd", "local_time": "16:00", "tz": "America/New_York", "pending_window_hours": 24, "grace_hours": 48 },
+      "release": { "kind": "daily_next_bd", "local_time": "16:00", "tz": "America/New_York", "pending_window_hours": 3, "grace_hours": 48 },
       "required_for_alerts": false,
       "alert_role": "sentiment"
     },
@@ -889,7 +890,7 @@
       "value_decimals": 1,
       "formula_spec": "above_count / eligible_count; coverage = eligible_count / total_count",
       "risk_direction": "lower_is_riskier",
-      "release": { "kind": "daily_next_bd", "local_time": "07:00", "tz": "America/New_York", "pending_window_hours": 24, "grace_hours": 48 },
+      "release": { "kind": "daily_next_bd", "local_time": "07:00", "tz": "America/New_York", "pending_window_hours": 3, "grace_hours": 48 },
       "required_for_alerts": false
     },
     {
@@ -926,7 +927,7 @@
       "value_decimals": 4,
       "formula_spec": "SOXX / SPY",
       "risk_direction": "context_dependent",
-      "release": { "kind": "daily_next_bd", "local_time": "07:00", "tz": "America/New_York", "pending_window_hours": 24, "grace_hours": 48 },
+      "release": { "kind": "daily_next_bd", "local_time": "07:00", "tz": "America/New_York", "pending_window_hours": 3, "grace_hours": 48 },
       "required_for_alerts": false
     },
     {

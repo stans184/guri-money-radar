@@ -45,6 +45,7 @@ PUBLIC_META_KEYS = (
     "required_for_alerts",
     "alert_role",
     "volatility_condition",
+    "headline_eligible",
 )
 
 SOURCE_KEYS = ("provider", "series_id", "url", "rights_url", "rights_label", "citation")
