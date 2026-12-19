@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import RULE_VERSION, SCHEMA_VERSION, compute, fixtures, snapshot
-from .allowlist import assert_public_tree, is_publishable, public_catalog
+from .allowlist import assert_public_tree, is_publishable, public_catalog, restricted_ids
 from .fetchers import fred
 from .fetchers.curated import load_kr_semis, load_watchlist, monthly_incoming
 from .status import estimated_release_for_observation
@@ -223,6 +223,13 @@ def run(args: argparse.Namespace) -> int:
     api_key = os.environ.get("FRED_API_KEY") or None
     incoming = fetch_all(ctx, started, api_key)
     consistency_checks(ctx, incoming)
+    ok_count = sum(1 for k in incoming if ctx.fetch_results.get(k, {}).get("ok"))
+    if args.fail_if_all_failed and ctx.fetch_results and ok_count == 0:
+        # 모든 원천 실패: state·공개 산출물을 교체하지 않고 마지막 정상 배포를 유지
+        for k, r in ctx.fetch_results.items():
+            print(f"[guri][fail] {k}: {r.get('error')}")
+        print("[guri] all sources failed — keeping last known good state and outputs", file=sys.stderr)
+        return 2
 
     # 2) 검증 완료 시각 = 실운영 available_at
     validated_at = parse_dt(args.now) if args.now else now_utc()
@@ -231,6 +238,14 @@ def run(args: argparse.Namespace) -> int:
         ctx.fetch_results[iid].update({"added": r.added, "revisions": r.revisions})
     ingest_curated(ctx, validated_at)
     compute_derived(ctx, validated_at)
+
+    # 공개 저장소에 남는 state 에도 제한 자료 수치가 없어야 한다 (SPECSHEET §4.3)
+    if args.mode != "local":
+        restricted = restricted_ids(catalog)
+        leaked = {i for i in store.indicator_ids() if i in restricted and store.load(i)}
+        if leaked:
+            print(f"[guri] restricted series in public state: {sorted(leaked)}", file=sys.stderr)
+            return 3
 
     # 3) 스냅샷 생성 (decision_at = 게시 기준 시각)
     decision_at = validated_at
@@ -330,9 +345,6 @@ def run(args: argparse.Namespace) -> int:
     for k, r in ctx.fetch_results.items():
         if not r.get("ok"):
             print(f"[guri][fail] {k}: {r.get('error')}")
-    if args.fail_if_all_failed and ok == 0:
-        print("[guri] all sources failed", file=sys.stderr)
-        return 2
     return 0
 
 

@@ -1,0 +1,178 @@
+# 수집·검증 → 공개 PWA 빌드 → GitHub Pages 배포 (SPECSHEET §7.2)
+# GITHUB_TOKEN 으로 만든 커밋은 다른 on:push 워크플로를 트리거하지 않으므로
+# 하나의 워크플로 안에서 needs 로 잡을 연결한다.
+name: pipeline-and-deploy
+
+on:
+  schedule:
+    # 미국 일간 금리(15:30~16:05 CT) 반영 후 아침 출근길 전에 (08:20 KST)
+    - cron: "20 23 * * *"
+    # 수요일 NFCI · 목요일 실업수당 청구(07:30 CT) 반영 (23:15 KST)
+    - cron: "15 14 * * 3,4"
+  push:
+    branches: [main]
+    paths:
+      - "data/curated_public/**"
+      - "data/reference/**"
+      - "web/**"
+      - "pipeline/**"
+      - ".github/workflows/pipeline-and-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-and-deploy
+  cancel-in-progress: false
+
+env:
+  STATE_BRANCH: pipeline-state
+
+jobs:
+  collect_and_validate:
+    name: collect_and_validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # 영속 state 브랜치 갱신
+    outputs:
+      snapshot_id: ${{ steps.build.outputs.snapshot_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore persistent state (${{ env.STATE_BRANCH }})
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$STATE_BRANCH" >/dev/null 2>&1; then
+            git fetch --no-tags --depth=1 origin "$STATE_BRANCH:$STATE_BRANCH"
+            git worktree add state_repo "$STATE_BRANCH"
+          else
+            echo "No state branch yet: first run starts from an empty store (backfill)"
+            git worktree add --detach state_repo
+            git -C state_repo checkout --orphan "$STATE_BRANCH"
+            git -C state_repo rm -rf --quiet . || true
+          fi
+          mkdir -p state_repo/state
+          ls state_repo/state/versions 2>/dev/null | head -50 || true
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: "Install pipeline (public CI, no local extras)"
+        run: uv sync --project pipeline
+
+      - name: Pipeline tests (AC-01~10 logic)
+        run: uv run --project pipeline pytest -q pipeline/tests
+
+      - name: Collect, validate and build public snapshot
+        id: build
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          set -euo pipefail
+          uv run --project pipeline python -m guri_pipeline.build \
+            --mode public \
+            --state-in state_repo/state \
+            --state-out state_next \
+            --out dist_public/data \
+            --fail-if-all-failed
+          sid=$(python3 -c "import json;print(json.load(open('dist_public/data/latest.json'))['snapshot_id'])")
+          echo "snapshot_id=$sid" >> "$GITHUB_OUTPUT"
+
+      - name: Verify public tree (AC-01)
+        run: PYTHONPATH=pipeline/src python3 -m guri_pipeline.verify_public dist_public/data
+
+      - name: Persist state (atomic replace after validation)
+        env:
+          SID: ${{ steps.build.outputs.snapshot_id }}
+        run: |
+          set -euo pipefail
+          rm -rf state_repo/state
+          mv state_next state_repo/state
+          cat > state_repo/README.md <<'MD'
+          # pipeline-state
+
+          GitHub Actions 가 관리하는 영속 Point-in-Time 버전 저장소입니다 (append-only).
+          공개 배포가 허용된 시계열만 담기며, 권리 제한(link_only) 지표 수치는 저장하지 않습니다.
+          직접 수정하지 마세요. 개인 일지는 어디에도 저장되지 않습니다.
+          MD
+          cd state_repo
+          git add -A
+          if git diff --cached --quiet; then
+            echo "state unchanged"
+          else
+            git commit -q -m "state: $SID"
+            git push origin "HEAD:$STATE_BRANCH"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-data
+          path: dist_public/data
+          retention-days: 7
+          if-no-files-found: error
+
+  build_public_pwa:
+    name: build_public_pwa
+    needs: collect_and_validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        working-directory: web
+        run: npm ci
+
+      - name: Unit tests (AC-03/04/13/17/19)
+        working-directory: web
+        run: npm test
+
+      - name: Build (base /guri-money-radar/)
+        working-directory: web
+        run: npm run build
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: public-data
+          path: web/dist/data
+
+      - name: Verify deploy tree (AC-01, AC-20)
+        run: |
+          set -euo pipefail
+          PYTHONPATH=pipeline/src python3 -m guri_pipeline.verify_public web/dist/data
+          test -f web/dist/index.html
+          test -f web/dist/sw.js
+          test -f web/dist/manifest.webmanifest
+          test -f web/dist/data/latest.json
+          grep -q '"/guri-money-radar/"' web/dist/manifest.webmanifest
+          grep -q '/guri-money-radar/assets/' web/dist/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy_pages:
+    name: deploy_pages
+    needs: build_public_pwa
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

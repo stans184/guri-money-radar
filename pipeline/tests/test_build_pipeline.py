@@ -133,3 +133,23 @@ def test_state_persists_first_seen_at(built):
     assert first["backfill"] is True  # 최초 적재는 연구용 복원 구간
     last = json.loads(lines[-1])
     assert last["backfill"] is False  # 이후 실운영 재현 구간
+
+
+def test_all_sources_failed_keeps_previous_state_and_outputs(tmp_path, monkeypatch):
+    """모든 원천 실패 시 state·공개 산출물을 교체하지 않는다 (마지막 정상 배포 유지)."""
+    from guri_pipeline import build as b
+
+    state = tmp_path / "state"
+    out = tmp_path / "out"
+    assert b.main(["--mode", "fixture", "--state-in", str(state), "--out", str(out), "--now", "2099-01-12T07:30:00+09:00"]) == 0
+    before_latest = (out / "latest.json").read_text(encoding="utf-8")
+    before_state = sorted(p.name for p in (state / "versions").glob("*.jsonl"))
+
+    def boom(*a, **k):
+        raise RuntimeError("network down")
+
+    monkeypatch.setattr(b.fixtures, "fetch_fixture", boom)
+    rc = b.main(["--mode", "fixture", "--state-in", str(state), "--out", str(out), "--now", "2099-01-13T07:30:00+09:00", "--fail-if-all-failed"])
+    assert rc == 2
+    assert (out / "latest.json").read_text(encoding="utf-8") == before_latest
+    assert sorted(p.name for p in (state / "versions").glob("*.jsonl")) == before_state
