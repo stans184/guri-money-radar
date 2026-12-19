@@ -1,0 +1,18 @@
+{
+  "id": "/guri-money-radar/",
+  "name": "Guri Money Radar — 실데이터 해석 일지",
+  "short_name": "구리 레이더",
+  "description": "진짜 데이터를 바탕으로 해석하는 힘을 길러서 시장의 현상을 이해한다.",
+  "lang": "ko",
+  "start_url": "/guri-money-radar/#/",
+  "scope": "/guri-money-radar/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "/guri-money-radar/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/guri-money-radar/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/guri-money-radar/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

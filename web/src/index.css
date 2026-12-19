@@ -1,0 +1,130 @@
+@import 'tailwindcss';
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme {
+  --font-sans: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-raised: #f8fafc;
+  --color-ink: #0f172a;
+  --color-muted: #526072;
+  --color-line: #dbe2ea;
+  --color-accent: #0369a1;
+  --color-accent-soft: #e0f2fe;
+  --color-fact: #eef2f7;
+  --color-fact-line: #94a3b8;
+  --color-thought: #fff7e6;
+  --color-thought-line: #d97706;
+  --color-up: #1d4ed8;
+  --color-down: #c2410c;
+  --color-warn: #a16207;
+  --color-warn-soft: #fef9c3;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-link-soft: #eff6ff;
+  --color-ok: #15803d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0b1220;
+    --color-surface: #111a2b;
+    --color-raised: #162235;
+    --color-ink: #e6edf6;
+    --color-muted: #9fb0c5;
+    --color-line: #26354d;
+    --color-accent: #38bdf8;
+    --color-accent-soft: #0c2a3f;
+    --color-fact: #17233a;
+    --color-fact-line: #64748b;
+    --color-thought: #2a2012;
+    --color-thought-line: #f59e0b;
+    --color-up: #93c5fd;
+    --color-down: #fdba74;
+    --color-warn: #facc15;
+    --color-warn-soft: #3a3210;
+    --color-danger: #fca5a5;
+    --color-danger-soft: #3b1414;
+    --color-link-soft: #10203a;
+    --color-ok: #86efac;
+  }
+}
+
+:root {
+  --kb: 0px;
+  --nav-h: 64px;
+  color-scheme: light dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-bg text-ink font-sans antialiased;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 하단 내비게이션 + 안전 영역 */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.page-pad {
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
+}
+html[data-keyboard='open'] .hide-on-keyboard {
+  display: none;
+}
+html[data-keyboard='open'] .page-pad {
+  padding-bottom: calc(var(--kb) + 24px);
+}
+
+/* 터치 영역 최소 44×44 CSS px */
+.tap {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* 차트: 세로 스크롤과 충돌하지 않도록 세로 팬 허용 */
+.chart-touch {
+  touch-action: pan-y;
+}
+
+textarea,
+input,
+select,
+button {
+  font: inherit;
+}
+
+textarea {
+  field-sizing: content;
+}
+
+/* 큰 글자 확대에서도 단위·부호를 보존: 숫자는 줄바꿈 금지, 대신 컨테이너가 줄바꿈 */
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
