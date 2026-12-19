@@ -58,7 +58,6 @@
       "formula_spec": null,
       "risk_direction": "context_dependent",
       "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 30,
       "required_for_alerts": false
     },
     {
@@ -102,7 +101,6 @@
       "formula_spec": null,
       "risk_direction": "context_dependent",
       "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 30,
       "required_for_alerts": false
     },
     {
@@ -149,7 +147,6 @@
       "formula_spec": "DGS10 - DFII10",
       "risk_direction": "two_sided",
       "release": { "kind": "daily_next_bd", "local_time": "16:05", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 31,
       "required_for_alerts": false
     },
     {
@@ -195,7 +192,6 @@
       "risk_direction": "higher_is_riskier",
       "release": { "kind": "weekly_offset", "offset_days": 5, "local_time": "07:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
       "release_example": "2026-12-12 종료 주간 IC4WSA는 12월 17일 07:34 CST = KST 12월 17일 22:34 업데이트. 같은 날 KST 07:30 화면에는 포함할 수 없다.",
-      "backfill_lag_hours": 132,
       "required_for_alerts": true,
       "alert_role": "employment"
     },
@@ -240,7 +236,6 @@
       "formula_spec": null,
       "risk_direction": "higher_is_riskier",
       "release": { "kind": "weekly_offset", "offset_days": 5, "local_time": "07:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 108,
       "required_for_alerts": true,
       "alert_role": "credit"
     },
@@ -271,7 +266,7 @@
       "measurement_type": "price",
       "measures_what": "투자등급 미만 회사채 지수의 국채 대비 옵션조정 가산금리. 신용위험 보상에 대한 시장 가격.",
       "plain_summary": "신용도가 낮은 회사가 돈을 빌릴 때 국채보다 더 내야 하는 금리",
-      "unit_example": "4.15%p는 국채 금리보다 연 4.15%p를 더 줘야 돈을 빌릴 수 있다는 뜻이다.",
+      "unit_example": "(예시 수치) 4%p라면 국채 금리보다 연 4%p를 더 줘야 돈을 빌릴 수 있다는 뜻이다.",
       "interpretation_limits": [
         "최근 3년 이력만 제공되므로 5년 백분위는 계산하지 않는다(pct_3y로 별도 표기).",
         "지수 구성 종목의 등급·만기 변화가 스프레드 변화에 섞인다."
@@ -326,7 +321,6 @@
       "formula_spec": null,
       "risk_direction": "context_dependent",
       "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 30,
       "required_for_alerts": false
     },
     {
@@ -365,7 +359,6 @@
       "formula_spec": "DGS10 - DGS2",
       "risk_direction": "context_dependent",
       "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 30,
       "required_for_alerts": false
     },
     {
@@ -403,7 +396,6 @@
       "formula_spec": null,
       "risk_direction": "context_dependent",
       "release": { "kind": "weekly_offset", "offset_days": 1, "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 48 },
-      "backfill_lag_hours": 32,
       "required_for_alerts": false
     },
     {
@@ -441,7 +433,6 @@
       "formula_spec": null,
       "risk_direction": "context_dependent",
       "release": { "kind": "weekly_offset", "offset_days": 1, "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 48 },
-      "backfill_lag_hours": 32,
       "required_for_alerts": false
     },
     {
@@ -479,7 +470,6 @@
       "formula_spec": null,
       "risk_direction": "context_dependent",
       "release": { "kind": "weekly_offset", "offset_days": 1, "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 48 },
-      "backfill_lag_hours": 32,
       "required_for_alerts": false
     },
     {
@@ -517,7 +507,6 @@
       "formula_spec": null,
       "risk_direction": "context_dependent",
       "release": { "kind": "daily_same_day", "local_time": "13:15", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 8,
       "required_for_alerts": false
     },
     {
@@ -560,7 +549,6 @@
       "formula_spec": "(WALCL - WDTGAL) / 1000 - RRPONTSYD",
       "risk_direction": "lower_is_riskier",
       "release": { "kind": "weekly_offset", "offset_days": 1, "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 48 },
-      "backfill_lag_hours": 32,
       "required_for_alerts": false
     },
     {
@@ -598,7 +586,6 @@
       "formula_spec": null,
       "risk_direction": "higher_is_riskier",
       "release": { "kind": "weekly_offset", "offset_days": 5, "local_time": "07:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 132,
       "required_for_alerts": false
     },
     {
@@ -636,7 +623,6 @@
       "formula_spec": null,
       "risk_direction": "higher_is_riskier",
       "release": { "kind": "weekly_offset", "offset_days": 12, "local_time": "07:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
-      "backfill_lag_hours": 300,
       "required_for_alerts": false
     },
     {
@@ -674,7 +660,6 @@
       "formula_spec": null,
       "risk_direction": "context_dependent",
       "release": { "kind": "weekly_batch_monday", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 48 },
-      "backfill_lag_hours": 120,
       "required_for_alerts": false
     },
     {
@@ -712,7 +697,6 @@
       "formula_spec": null,
       "risk_direction": "two_sided",
       "release": { "kind": "daily_next_bd", "local_time": "12:00", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 96 },
-      "backfill_lag_hours": 120,
       "required_for_alerts": false
     },
     {
@@ -742,7 +726,7 @@
       "measurement_type": "price",
       "measures_what": "BBB 등급 회사채 지수의 국채 대비 옵션조정 가산금리.",
       "plain_summary": "투자등급 중 가장 낮은 등급 회사의 추가 금리",
-      "unit_example": "1.10%p.",
+      "unit_example": "(예시 수치) 1%p라면 국채보다 연 1%p를 더 낸다는 뜻이다.",
       "interpretation_limits": ["3년 이력만 제공된다."],
       "common_misreadings": ["하이일드와 같은 위험 수준으로 본다."],
       "pair_with_indicators": ["hy_oas", "nfci"],
@@ -781,7 +765,7 @@
       "measurement_type": "price",
       "measures_what": "미국 대형주 500종목 시가총액 가중 지수.",
       "plain_summary": "미국 대표 대형주 500개의 가격 지수",
-      "unit_example": "6,000pt.",
+      "unit_example": "지수 단위(pt) — 공개본에서는 수치를 제공하지 않는다.",
       "interpretation_limits": ["시가총액 상위 소수 종목이 지수를 움직일 수 있다(상승 참여 폭과 함께 본다)."],
       "common_misreadings": ["지수 상승 = 대부분 종목 상승으로 해석한다."],
       "pair_with_indicators": ["breadth_ivv"],
@@ -818,7 +802,7 @@
       "measurement_type": "price",
       "measures_what": "S&P 500 옵션 가격에 내재된 향후 30일 기대 변동성(연율, %).",
       "plain_summary": "옵션 시장이 매긴 앞으로 한 달간 주가 흔들림 예상치",
-      "unit_example": "20은 향후 30일 연율 20% 변동성 수준.",
+      "unit_example": "(예시 수치) 20이라면 향후 30일 연율 20% 변동성 수준.",
       "interpretation_limits": ["VIX 상승은 공포 방향이며, 공포·탐욕 지수는 하락이 공포 방향이다. 두 조건을 별도로 정의한다."],
       "common_misreadings": ["VIX와 공포·탐욕 지수가 모두 오르면 공포가 커졌다고 분류한다.", "VIX 급등을 '심리적 과매도'로 단정한다."],
       "pair_with_indicators": ["fear_greed", "hy_oas"],
@@ -857,7 +841,7 @@
       "measurement_type": "survey",
       "measures_what": "7개 시장 지표를 0~100으로 합성한 심리 지수. 낮을수록 공포.",
       "plain_summary": "0(극단적 공포)~100(극단적 탐욕) 심리 점수",
-      "unit_example": "25 = 공포 구간.",
+      "unit_example": "(예시 수치) 25 이하라면 공포 구간으로 분류된다.",
       "interpretation_limits": ["하락이 공포 방향이다(VIX와 방향이 반대)."],
       "common_misreadings": ["VIX와 같은 방향으로 읽는다."],
       "pair_with_indicators": ["vix"],
@@ -1087,7 +1071,7 @@
       "measurement_type": "survey",
       "measures_what": "제조업 구매담당자 설문의 신규주문 확산지수(50 기준).",
       "plain_summary": "제조업 신규 주문이 늘었다는 응답이 더 많은지(50 초과)",
-      "unit_example": "52 = 늘었다는 응답이 우세.",
+      "unit_example": "(예시 수치) 50을 넘으면 늘었다는 응답이 우세하다는 뜻.",
       "interpretation_limits": ["설문이며 금액·물량이 아니다.", "FRED NEWORDER/DGORDER와 병행해 4분면으로 해석한다."],
       "common_misreadings": ["50 초과폭을 성장률로 읽는다."],
       "pair_with_indicators": ["ic4wsa"],
