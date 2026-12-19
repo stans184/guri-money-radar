@@ -4,7 +4,71 @@
 
 실데이터 기반 **시장 해석·기록·복기 모바일 웹앱(PWA)** 입니다. 기획·기술 명세는 [SPECSHEET.md](SPECSHEET.md) (v2.0) 를 따릅니다.
 
-- 배포: https://stans184.github.io/guri-money-radar/
-- 구조: `data/`(지표 카탈로그·학습 사례·공개 큐레이션·가상 픽스처) · `pipeline/`(Python 3.12 수집·검증·Allowlist 빌더) · `web/`(React 19 + TS + Vite + Tailwind + ECharts PWA)
+- 배포: https://stans184.github.io/guri-money-radar/ (iPhone Safari · Galaxy Z Fold 삼성 인터넷/Chrome에서 “홈 화면에 추가”)
+- 매수·매도 의견, 원인 단정, 종합 점수는 제공하지 않습니다. 투자 자문이 아닙니다.
 
-자세한 개발·운영 방법은 구현이 진행되며 이 문서에 추가됩니다.
+## 구조
+
+| 경로 | 내용 |
+| :--- | :--- |
+| `data/reference/` | 지표 카탈로그(SSOT: 산식·단위·권리·해석), 학습 사례 A/B, 위기 사례 날짜 |
+| `data/curated_public/` | 공개 허용 수동 큐레이션 (한국 반도체 수출 보도자료 수치, 수동 확인 주기) |
+| `data/fixtures/` | 가상(2099년) 테스트 자료 — 실데이터 아님 |
+| `pipeline/` | Python 3.12 수집·Point-in-Time 버전 저장·3축 상태·Allowlist 공개 빌더, Phase 3 연구·공시 모듈 |
+| `web/` | React 19 + TypeScript + Vite + Tailwind + ECharts PWA (`base: /guri-money-radar/`, HashRouter) |
+| `.github/workflows/pipeline-and-deploy.yml` | 수집·검증 → PWA 빌드 → GitHub Pages 배포 (단일 워크플로) |
+| `pipeline-state` 브랜치 | Actions 가 관리하는 영속 버전 저장소(append-only)와 마지막 정상 공개 자료. 공개 허용 시계열만 저장 |
+
+## 개인 기록과 프라이버시
+
+- 일지·가설·복기·자기 점검은 **각 기기의 IndexedDB에만** 저장됩니다. 저장소·Actions·공개 JSON·URL·분석 로그로 보내지 않습니다.
+- 공유 링크에는 `공개 질문 ID + snapshot_id + 기간`만 담깁니다.
+- 기기·브라우저 간 자동 동기화가 없으므로 **설정 → 개인 백업 내보내기**로 파일을 보관하세요. 같은 파일을 여러 번 가져와도 중복되지 않습니다.
+- 같은 호스트(`stans184.github.io`)를 쓰는 다른 프로젝트와 저장소 출처를 공유하므로 계좌·인증 정보·잔액은 입력하지 마세요.
+
+## 운영 (GitHub Actions)
+
+1. **필수: `FRED_API_KEY` 저장소 시크릿** — FRED 는 키 없는 CSV 엔드포인트를 GitHub 러너에서 403 으로 차단합니다.
+   https://fred.stlouisfed.org/docs/api/api_key.html 에서 무료 키를 발급한 뒤
+   GitHub 저장소 **Settings → Secrets and variables → Actions → New repository secret** 에 `FRED_API_KEY` 로 추가합니다.
+   키가 있으면 빈 저장소 최초 적재 시 ALFRED 공식 빈티지로 시점을 복원합니다.
+2. 실행: 매일 08:20 KST, 수·목 23:15 KST(주간 지표), `main` 의 `data/**`·`pipeline/**`·`web/**` 변경 시, Actions 탭의 수동 실행.
+3. 모든 원천이 실패하면 state 를 바꾸지 않고 **마지막 정상 공개 자료로 앱만 다시 배포**하며, 마지막 `data_status` 잡이 실패로 표시됩니다.
+   앱은 `next_expected_at` 과 현재 시각을 비교해 갱신 누락을 스스로 표시합니다.
+
+## 개발
+
+```bash
+# 파이프라인 테스트 (AC-01~10 로직, Phase 2·3 모듈)
+cd pipeline && uv sync && uv run pytest -q
+
+# 가상 자료로 웹 미리보기
+cd web && npm ci && npm run data:fixture && npm run dev   # http://localhost:5173/guri-money-radar/
+
+# 웹 테스트·빌드
+cd web && npm test && npm run build
+```
+
+### 개인 PC 심화 분석 (공개 빌드에 포함되지 않음)
+
+```bash
+cp .env.example .env          # 키 입력 (커밋 금지)
+cd pipeline && uv sync --extra local
+uv run python -m guri_pipeline.build --mode local --state-in ../local_state/state --out ../local_state/dist_private/data
+cd ../web && npm run data:local && npm run dev   # 이 상태의 빌드는 배포하지 마세요
+# Phase 3
+uv run --project pipeline python -m guri_pipeline.research.cli --prices ../local_state/research/spx.csv --signals ../local_state/research/signals.csv --out ../local_state/research/report.json
+uv run --project pipeline python -m guri_pipeline.filings.cli sec MSFT --out ../local_state/filings/msft.json
+```
+
+`local_state/` 는 `.gitignore` 대상입니다. HY OAS·VIX·S&P 500·IVV Breadth 등 권리 제한 자료는 로컬에서만 수치로 다룹니다.
+
+## 권리 확인이 필요한 항목
+
+- 관세청 품목별 수출입실적(HS 8542/854232)은 이용허락 범위 확인 전이라 `link_only` 로 두었습니다. 확인 후 카탈로그의 `publication_policy` 를 `public_series` 로 바꾸면 공개 빌드에 포함됩니다.
+- FRED `Copyrighted: Citation Required` 시리즈(T10YIE·NFCI·RRPONTSYD)는 출처 표기와 함께 공개합니다.
+
+## 검증 기록
+
+- 인수 기준 매핑과 자동 테스트: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)
+- 실기기 검증 기록(AC-14·15·18·20): [docs/DEVICE_TEST_LOG.md](docs/DEVICE_TEST_LOG.md)
