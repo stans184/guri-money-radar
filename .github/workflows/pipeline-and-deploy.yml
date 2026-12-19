@@ -75,6 +75,7 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
           set -uo pipefail
+          rc=0
           if [ -z "${FRED_API_KEY:-}" ]; then
             echo "::warning title=FRED_API_KEY missing::Repository secret FRED_API_KEY is not set. FRED blocks the keyless CSV endpoint from CI runners; add a free FRED API key as a secret."
           fi
@@ -83,8 +84,7 @@ jobs:
             --state-in state_repo/state \
             --state-out state_next \
             --out dist_public/data \
-            --fail-if-all-failed
-          rc=$?
+            --fail-if-all-failed || rc=$?
           if [ $rc -eq 0 ]; then
             status=fresh
           elif [ $rc -eq 2 ]; then
