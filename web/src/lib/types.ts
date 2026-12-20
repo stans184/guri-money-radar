@@ -227,6 +227,14 @@ export interface SeriesFile {
   rows: SeriesRow[]
 }
 
+/** 지표별 '왜 보나' 배경 설명 (data/reference/indicator_background.json) */
+export interface IndicatorBackground {
+  why: string
+  key_points: string[]
+  episodes?: string[]
+  refs: { label: string; url: string }[]
+}
+
 export interface CatalogIndicator {
   id: string
   name: string
@@ -243,6 +251,7 @@ export interface CatalogIndicator {
   vintage_support?: string
   measurement_type: MeasurementType
   measures_what: string
+  background?: IndicatorBackground
   plain_summary: string
   unit_example?: string
   interpretation_limits: string[]

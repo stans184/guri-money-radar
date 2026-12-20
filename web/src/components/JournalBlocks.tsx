@@ -10,7 +10,7 @@ import { Badge, Segmented, TextArea, TextInput, cx } from './ui'
 
 export function FactBlock({ title = '관찰 사실', children, note }: { title?: string; children: ReactNode; note?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-fact-line/60 border-l-4 border-l-fact-line bg-fact p-3">
+    <div className="rounded-[var(--radius-card)] border border-fact-line/60 border-l-4 border-l-fact-line bg-fact p-3">
       <div className="mb-1 flex flex-wrap items-center gap-2 text-xs font-bold text-muted">
         <span aria-hidden>🔒</span>
         {title} · 앱이 자동 첨부 · 수정 불가
@@ -23,7 +23,7 @@ export function FactBlock({ title = '관찰 사실', children, note }: { title?:
 
 export function ThoughtBlock({ title = '내 해석', children, meta }: { title?: string; children: ReactNode; meta?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-thought-line/50 border-l-4 border-l-thought-line bg-thought p-3">
+    <div className="rounded-[var(--radius-card)] border border-thought-line/50 border-l-4 border-l-thought-line bg-thought p-3">
       <div className="mb-1 flex flex-wrap items-center gap-2 text-xs font-bold text-thought-line">
         <span aria-hidden>✎</span>
         {title} · 내가 쓴 추론
@@ -172,7 +172,7 @@ function SuggestionChips({ items, onPick, disabled }: { items: string[]; onPick:
     <span className="mt-1 flex flex-wrap gap-1">
       <span className="text-xs">예시:</span>
       {items.map((t) => (
-        <button key={t} type="button" disabled={disabled} onClick={() => onPick(t)} className="tap rounded-full border border-line bg-surface px-2 text-left text-xs">
+        <button key={t} type="button" disabled={disabled} onClick={() => onPick(t)} className="tap rounded-full bg-fill px-2 text-left text-xs">
           {t}
         </button>
       ))}
@@ -203,7 +203,7 @@ export function ReviewTriggerPicker({ value, onChange, catalog, disabled, fallba
             disabled={disabled}
             value={value.indicator_id}
             onChange={(e) => onChange({ type: 'release', indicator_id: e.target.value })}
-            className="tap rounded-xl border border-line bg-surface px-3 text-base font-normal"
+            className="tap rounded-xl border border-transparent bg-raised px-3 text-base font-normal"
           >
             {options.map((o) => (
               <option key={o.id} value={o.id}>
@@ -220,7 +220,7 @@ export function ReviewTriggerPicker({ value, onChange, catalog, disabled, fallba
 export function EntryListCard({ entry, due }: { entry: JournalEntry; due?: string }) {
   const last = entry.reviews[entry.reviews.length - 1]
   return (
-    <Link to={`/journal/${entry.id}`} className="block rounded-2xl border border-line bg-surface p-4 no-underline shadow-sm">
+    <Link to={`/journal/${entry.id}`} className="pressable surface-adaptive block rounded-[var(--radius-card)] p-4 no-underline">
       <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted">
         <span>{formatKst(entry.created_at)}</span>
         {entry.initial_thought.is_unsure && <Badge>모르겠다로 시작</Badge>}

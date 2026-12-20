@@ -51,7 +51,7 @@ function IndicatorSelect({ value, onChange, label, cards }: { value: string; onC
   return (
     <label className="flex flex-col gap-1 text-sm font-semibold">
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="tap rounded-xl border border-line bg-surface px-3 text-base font-normal">
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="tap rounded-xl border border-transparent bg-raised px-3 text-base font-normal">
         {cards.map((c) => (
           <option key={c.id} value={c.id}>
             {c.short_name ?? c.name}
@@ -136,7 +136,7 @@ function BlindReplay() {
             <div className="flex flex-wrap gap-1 text-sm">
               <span className="text-xs text-muted">사례 분석용 시점:</span>
               {crisisDates.map((w) => (
-                <button key={w.id} type="button" className="tap rounded-full border border-line px-3 text-xs" onClick={() => setD((x) => ({ ...x, cutoff: w.peak_date, sentence: '', revealed: false }))}>
+                <button key={w.id} type="button" className="tap rounded-full bg-fill px-3 text-xs" onClick={() => setD((x) => ({ ...x, cutoff: w.peak_date, sentence: '', revealed: false }))}>
                   {w.name}
                 </button>
               ))}
@@ -181,7 +181,7 @@ function BlindReplay() {
                     ['8주 뒤', at(56)],
                     ['13주 뒤', at(91)],
                   ].map(([label, p]) => (
-                    <div key={label as string} className="rounded-xl border border-line p-2">
+                    <div key={label as string} className="rounded-xl bg-raised p-2">
                       <div className="text-xs text-muted">{label as string}</div>
                       <div className="num">{formatValue((p as Point | null)?.value, card.unit, card.value_decimals)}</div>
                       <div className="num text-xs">{formatDelta(delta(p as Point | null), card.diff_unit)}</div>

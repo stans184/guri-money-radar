@@ -121,7 +121,7 @@ function SelfCheckSection() {
       {checks && checks.length > 0 && (
         <ul className="mt-3 flex flex-col gap-1 text-sm">
           {checks.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-2">
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-raised p-2">
               <span>
                 <strong>{c.label}</strong> · {formatKst(c.created_at)} {c.case_text && <span className="text-muted">— {c.case_text}</span>}
               </span>
@@ -137,7 +137,7 @@ function SelfCheckSection() {
           <div className="mb-2 flex flex-wrap gap-2 text-sm">
             <label className="flex items-center gap-1">
               이전
-              <select className="tap rounded-lg border border-line bg-surface px-2" value={compare![0]} onChange={(e) => setCompare([e.target.value, compare![1]])}>
+              <select className="tap rounded-lg bg-fill px-2" value={compare![0]} onChange={(e) => setCompare([e.target.value, compare![1]])}>
                 {checks!.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label} ({c.created_at.slice(0, 10)})
@@ -147,7 +147,7 @@ function SelfCheckSection() {
             </label>
             <label className="flex items-center gap-1">
               이후
-              <select className="tap rounded-lg border border-line bg-surface px-2" value={compare![1]} onChange={(e) => setCompare([compare![0], e.target.value])}>
+              <select className="tap rounded-lg bg-fill px-2" value={compare![1]} onChange={(e) => setCompare([compare![0], e.target.value])}>
                 {checks!.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label} ({c.created_at.slice(0, 10)})

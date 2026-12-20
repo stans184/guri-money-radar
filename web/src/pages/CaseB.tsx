@@ -63,7 +63,7 @@ export default function CaseB({ lc, summary, decisionAt, questionId, sharedNotic
         <SectionTitle hint="같은 자료 안에서 10월 → 11월">{base.label}</SectionTitle>
         <ul className="flex flex-col gap-2">
           {base.rows.map((r) => (
-            <li key={r.id} className="rounded-xl border border-line p-3">
+            <li key={r.id} className="rounded-xl bg-raised p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{r.label}</span>
                 <Badge tone={r.measurement_type === 'amount' ? 'accent' : 'neutral'}>{MEASUREMENT_LABEL[r.measurement_type]}</Badge>
@@ -100,7 +100,7 @@ export default function CaseB({ lc, summary, decisionAt, questionId, sharedNotic
             <SectionTitle>경쟁 설명 비교 — 세 설명은 동시에 성립할 수 있습니다</SectionTitle>
             <ul className="flex flex-col gap-3">
               {lc.competing_explanations!.map((e) => (
-                <li key={e.id} className="rounded-xl border border-line p-3 text-sm">
+                <li key={e.id} className="rounded-xl bg-raised p-3 text-sm">
                   <div className="font-semibold">{e.explanation}</div>
                   <div className="mt-1">
                     <span className="text-muted">다음에 확인할 근거:</span> {e.next_evidence}

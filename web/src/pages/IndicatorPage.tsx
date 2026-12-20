@@ -1,10 +1,11 @@
 // 지표 상세: 쉽게 보기 / 계산 확인 전환, 기간 전환, 차트(탭 고정·이전/다음·표 보기), 도움말, 근거 첨부
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { DataGate, PageTitle, TwoPane } from '../components/Layout'
-import { DeltaText, ErrorCardView, SourceLinkCardView, StateBadges, ValueText } from '../components/Status'
+import { BigValue, DeltaPill, DeltaText, ErrorCardView, SourceLinkCardView, StateBadges } from '../components/Status'
+import { BackgroundCard } from '../components/Background'
 import { IndicatorHelpBody, IndicatorHelpSheet } from '../components/IndicatorHelp'
-import { Badge, Button, Card, Details, LinkButton, SectionTitle, Segmented } from '../components/ui'
+import { Badge, Button, Card, Details, InsetList, LinkButton, RowLink, SectionTitle, Segmented } from '../components/ui'
 import { useApp } from '../lib/store'
 import { useNow, usePersistentUi } from '../lib/hooks'
 import { isDataCard, useSeries } from '../lib/useData'
@@ -45,6 +46,7 @@ function Indicator() {
       <div className="flex flex-col gap-4">
         <PageTitle sub={ind.plain_summary}>{ind.name}</PageTitle>
         <SourceLinkCardView card={card as SourceLinkCard} />
+        <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
         <Card>
           <IndicatorHelpBody indicator={ind} catalog={b.catalog} />
         </Card>
@@ -61,6 +63,7 @@ function Indicator() {
         <ErrorCardView name={ind.name} state={failed.state}>
           <div className="mt-2 text-xs">다음 예정 {formatKst(failed.next_expected_at)}</div>
         </ErrorCardView>
+        <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
         <Card>
           <IndicatorHelpBody indicator={ind} catalog={b.catalog} />
         </Card>
@@ -69,12 +72,16 @@ function Indicator() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <PageTitle sub={ind.plain_summary}>{ind.name}</PageTitle>
-        <Button onClick={() => setHelpOpen(true)}>도움말</Button>
-      </div>
-      <div className="-mt-2">
-        <StateBadges card={card} now={now} release={ind.release} />
+      <div>
+        <PageTitle sub={ind.plain_summary} navTitle={ind.short_name ?? ind.name}>
+          {ind.name}
+        </PageTitle>
+        <div className="-mt-2 flex flex-wrap items-center justify-between gap-2">
+          <StateBadges card={card} now={now} release={ind.release} />
+          <Button onClick={() => setHelpOpen(true)} className="min-h-[36px] px-3 py-1.5 text-[0.8125rem]">
+            도움말
+          </Button>
+        </div>
       </div>
       <DataView card={card} ind={ind} />
       <IndicatorHelpSheet open={helpOpen} onClose={() => setHelpOpen(false)} indicator={ind} catalog={b.catalog} card={card} />
@@ -99,23 +106,26 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
   const left = (
     <>
       <Card>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3">
           <Segmented
             label="읽기 깊이"
             value={depth}
             onChange={setDepth}
+            className="w-full"
             options={[
               { value: 'easy', label: '쉽게 보기' },
               { value: 'calc', label: '계산 확인' },
             ]}
           />
-          <Segmented label="기간" value={p} onChange={setPeriod} options={opts.map((o) => ({ value: o, label: PERIOD_LABEL[o] }))} />
         </div>
         {depth === 'easy' ? <EasyView card={card} ind={ind} change={change} period={p} /> : <CalcView card={card} ind={ind} change={change} period={p} />}
       </Card>
 
       <Card>
-        <SectionTitle hint={`${PERIOD_LABEL[p]} 경로`}>차트</SectionTitle>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[1.0625rem] font-semibold">차트</h2>
+          <Segmented label="기간" value={p} onChange={setPeriod} options={opts.map((o) => ({ value: o, label: PERIOD_LABEL[o] }))} />
+        </div>
         {loading ? (
           <div className="h-[230px] animate-pulse rounded-xl bg-raised" />
         ) : errors[card.id] ? (
@@ -133,6 +143,7 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
         )}
       </Card>
       {!loading && pts.length > 10 && <BaselineCheck points={pts} card={card} period={p} />}
+      <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
     </>
   )
 
@@ -147,13 +158,19 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
           </LinkButton>
         </div>
         {questions.length > 0 && (
-          <div className="mt-3 flex flex-col gap-2">
-            <div className="text-sm font-semibold">이 지표로 던질 질문</div>
-            {questions.map((q) => (
-              <Link key={q.id} to={q.case_id ? `/case/${q.case_id}?q=${q.id}` : `/note/${card.id}?q=${q.id}&p=${p}`} className="tap rounded-xl border border-line bg-raised p-3 text-sm font-semibold no-underline">
-                {q.text}
-              </Link>
-            ))}
+          <div className="mt-4">
+            <div className="mb-1.5 text-[0.8125rem] font-semibold text-muted">이 지표로 던질 질문</div>
+            <div className="overflow-hidden rounded-xl bg-raised">
+              <InsetList>
+                {questions.map((q) => (
+                  <li key={q.id}>
+                    <RowLink to={q.case_id ? `/case/${q.case_id}?q=${q.id}` : `/note/${card.id}?q=${q.id}&p=${p}`}>
+                      <span className="text-[0.9375rem] font-medium leading-snug">{q.text}</span>
+                    </RowLink>
+                  </li>
+                ))}
+              </InsetList>
+            </div>
           </div>
         )}
       </Card>
@@ -168,16 +185,19 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
 function EasyView({ card, ind, change, period }: { card: DataCard; ind: CatalogIndicator; change: ReturnType<typeof periodChange>; period: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <ValueText value={card.current_value} unit={card.unit} decimals={card.value_decimals} className="text-3xl" />
-        <span className="num text-sm text-muted">{card.observation_date} 관측</span>
+      <div className="flex flex-col">
+        <BigValue value={card.current_value} unit={card.unit} decimals={card.value_decimals} className="text-[clamp(1.875rem,9.5vw,2.375rem)]" />
+        <span className="num mt-0.5 text-[0.8125rem] text-muted">{card.observation_date} 관측</span>
       </div>
       {change && (
-        <div className="text-[0.95rem]">
-          {PERIOD_LABEL[period]} 전({change.startDate ?? '—'})과 비교하면 <DeltaText delta={change.delta} diffUnit={card.diff_unit} />
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem]">
+          <span className="text-muted">
+            {PERIOD_LABEL[period]} 전(<span className="num">{change.startDate ?? '—'}</span>)보다
+          </span>
+          <DeltaPill delta={change.delta} diffUnit={card.diff_unit} />
         </div>
       )}
-      {ind.unit_example && <p className="rounded-xl bg-raised p-3 text-sm">{ind.unit_example}</p>}
+      {ind.unit_example && <p className="rounded-xl bg-raised p-3 text-sm leading-relaxed">{ind.unit_example}</p>}
       <p className="text-xs text-muted">
         측정 대상: {MEASUREMENT_LABEL[ind.measurement_type]} · 출처 {ind.source.provider}
       </p>
@@ -356,6 +376,7 @@ function PartialView({ card, ind }: { card: PartialCard; ind: CatalogIndicator }
           {card.rule && <p className="mt-2 text-xs text-muted">{card.rule}</p>}
         </Card>
       )}
+      <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
       <Card>
         <IndicatorHelpBody indicator={ind} catalog={b.catalog} />
       </Card>

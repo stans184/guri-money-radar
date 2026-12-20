@@ -1,10 +1,11 @@
 // 오늘 탭: 지난번 정상 스냅샷 이후 변화 한 가지 + 기준 시각 + 확인 대기·갱신 누락 자료
 // 매수·매도 의견, 원인 단정, 종합 점수는 표시하지 않는다 (SPECSHEET §3.4).
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { DataGate, PageTitle } from '../components/Layout'
-import { DeltaText, SourceLinkCardView, Sparkline, StateBadges, ValueText, scheduleOf } from '../components/Status'
-import { Badge, Button, Card, Details, LinkButton, SectionTitle, Sheet } from '../components/ui'
+import { DeltaPill, SourceLinkCardView, Sparkline, StateBadges, ValueText, scheduleOf } from '../components/Status'
+import { Badge, Button, Card, Details, GroupHeader, InsetList, LinkButton, RowLink, SectionTitle, Sheet, useSheetNavigate } from '../components/ui'
+import { IconChevronRight, IconReview } from '../components/icons'
 import { InstallTip } from '../components/Notices'
 import { useApp } from '../lib/store'
 import { CHANGE_TYPE_LABEL, isReviewDue } from '../lib/journal'
@@ -48,7 +49,9 @@ function Today() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle sub="숫자를 먼저 보고, 왜 그런지 스스로 질문해 보세요. 짧게 보는 날엔 기록하지 않아도 됩니다.">오늘</PageTitle>
+      <PageTitle eyebrow={todayLabel()} sub="숫자를 먼저 보고, 왜 그런지 스스로 질문해 보세요. 짧게 보는 날엔 기록하지 않아도 됩니다.">
+        오늘
+      </PageTitle>
 
       <Card>
         <SectionTitle hint={`기준 시각 ${formatKst(s.decision_at)}`}>지난 정상 자료 이후 변화 한 가지</SectionTitle>
@@ -75,11 +78,11 @@ function Today() {
                 const card = cards.get(c.indicator_id)
                 return (
                   <li key={c.indicator_id}>
-                    <Link to={`/explore/${c.indicator_id}`} className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg p-1 no-underline">
+                    <Link to={`/explore/${c.indicator_id}`} className="pressable -mx-2 flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 no-underline">
                       <span className="font-semibold">{card?.short_name ?? card?.name ?? c.indicator_id}</span>
                       <span className="flex flex-wrap items-center gap-2">
                         <Badge tone={c.change_type === 'revision' ? 'warn' : 'accent'}>{CHANGE_TYPE_LABEL[c.change_type === 'initial' ? 'new_release' : c.change_type]}</Badge>
-                        {c.delta !== undefined && c.diff_unit && <DeltaText delta={c.delta} diffUnit={c.diff_unit} />}
+                        {c.delta !== undefined && c.diff_unit && <DeltaPill delta={c.delta} diffUnit={c.diff_unit} />}
                       </span>
                     </Link>
                   </li>
@@ -89,52 +92,60 @@ function Today() {
         </Details>
       )}
 
-      <Card>
-        <SectionTitle hint="현재 시각과 다음 발표 예정 시각을 이 기기에서 직접 비교">확인 대기 · 갱신 누락 자료</SectionTitle>
-        {waiting.length === 0 ? (
-          <p className="text-sm text-muted">모든 자료가 일정대로입니다.</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-line">
-            {waiting.map(({ c }) => (
-              <li key={c.id} className="flex flex-col gap-1 py-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Link to={`/explore/${c.id}`} className="font-semibold no-underline">
-                    {c.short_name ?? c.name}
-                  </Link>
-                  <StateBadges card={c} now={now} compact release={catalog.get(c.id)?.release} />
-                </div>
-                <div className="text-xs text-muted">
-                  {'observation_date' in c && c.observation_date ? `마지막 관측 ${c.observation_date} · ` : ''}
-                  다음 예정 {formatKst('next_expected_at' in c ? c.next_expected_at : null)}
-                  {c.state.reason ? ` · ${reasonLabel(c.state.reason)}` : ''}
-                  {c.card_kind === 'source_link' ? ' · 수동 확인 항목(출처 링크)' : ''}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <section>
+        <GroupHeader>확인 대기 · 갱신 누락 자료</GroupHeader>
+        <Card className="overflow-hidden p-0">
+          {waiting.length === 0 ? (
+            <p className="px-4 py-3 text-sm text-muted">모든 자료가 일정대로입니다.</p>
+          ) : (
+            <InsetList>
+              {waiting.map(({ c }) => (
+                <li key={c.id}>
+                  <RowLink to={`/explore/${c.id}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <span className="font-semibold">{c.short_name ?? c.name}</span>
+                      <StateBadges card={c} now={now} compact release={catalog.get(c.id)?.release} />
+                    </div>
+                    <div className="mt-0.5 text-xs leading-relaxed text-muted">
+                      {'observation_date' in c && c.observation_date ? `마지막 관측 ${c.observation_date} · ` : ''}
+                      다음 예정 {formatKst('next_expected_at' in c ? c.next_expected_at : null)}
+                      {c.state.reason ? ` · ${reasonLabel(c.state.reason)}` : ''}
+                      {c.card_kind === 'source_link' ? ' · 수동 확인 항목(출처 링크)' : ''}
+                    </div>
+                  </RowLink>
+                </li>
+              ))}
+            </InsetList>
+          )}
+        </Card>
+        <p className="px-4 pt-1.5 text-xs text-muted">현재 시각과 다음 발표 예정 시각을 이 기기에서 직접 비교합니다.</p>
+      </section>
 
       <CoDeterioration summary={s} />
 
-      <Card>
-        <SectionTitle>연습할 질문</SectionTitle>
-        <div className="flex flex-col gap-2">
-          {b.cases.cases.map((c) => (
-            <Link key={c.id} to={`/case/${c.id}`} className="tap flex flex-col rounded-xl border border-line bg-raised p-3 no-underline">
-              <span className="text-xs font-semibold text-muted">{c.short_title}</span>
-              <span className="font-semibold">{c.title}</span>
-            </Link>
-          ))}
-        </div>
-      </Card>
-
       {dueCount > 0 && (
-        <Link to="/review" className="tap flex items-center justify-between rounded-2xl border border-warn/40 bg-warn-soft p-4 font-semibold no-underline">
-          <span>확인 시점이 된 질문 {dueCount}개</span>
-          <span aria-hidden>→</span>
+        <Link to="/review" className="press-dim flex items-center gap-3 rounded-[var(--radius-card)] bg-warn-soft p-4 font-semibold no-underline">
+          <IconReview className="h-6 w-6 shrink-0 text-warn" />
+          <span className="flex-1">확인 시점이 된 질문 {dueCount}개</span>
+          <IconChevronRight className="h-4 w-4 text-muted" />
         </Link>
       )}
+
+      <section>
+        <GroupHeader>연습할 질문</GroupHeader>
+        <Card className="overflow-hidden p-0">
+          <InsetList>
+            {b.cases.cases.map((c) => (
+              <li key={c.id}>
+                <RowLink to={`/case/${c.id}`}>
+                  <span className="block text-xs font-semibold text-muted">{c.short_title}</span>
+                  <span className="block font-semibold leading-snug">{c.title}</span>
+                </RowLink>
+              </li>
+            ))}
+          </InsetList>
+        </Card>
+      </section>
 
       <InstallTip />
 
@@ -152,7 +163,7 @@ function Headline({ change, summary }: { change: DiffChange; summary: Summary })
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-lg font-bold">{card.short_name ?? card.name}</span>
+        <span className="text-[1.25rem] font-bold">{card.short_name ?? card.name}</span>
         <Badge tone={change.change_type === 'revision' ? 'warn' : 'accent'}>
           {change.change_type === 'initial' ? '최근 4주' : CHANGE_TYPE_LABEL[change.change_type]}
         </Badge>
@@ -163,8 +174,8 @@ function Headline({ change, summary }: { change: DiffChange; summary: Summary })
           <ValueText value={change.from_value} unit={card.unit} decimals={card.value_decimals} />
           <span aria-hidden>→</span>
           <span className="num text-muted">{change.to_date}</span>
-          <ValueText value={change.to_value} unit={card.unit} decimals={card.value_decimals} className="text-xl" />
-          <DeltaText delta={change.delta} diffUnit={change.diff_unit ?? card.diff_unit} className="text-lg" />
+          <ValueText value={change.to_value} unit={card.unit} decimals={card.value_decimals} className="text-[1.5rem] tracking-tight" />
+          <DeltaPill delta={change.delta} diffUnit={change.diff_unit ?? card.diff_unit} className="text-[0.9375rem]" />
         </div>
       ) : null}
       {change.revisions?.length ? (
@@ -183,22 +194,29 @@ function Headline({ change, summary }: { change: DiffChange; summary: Summary })
 
 export function QuestionPicker({ indicatorId, onPicked }: { indicatorId: string; onPicked: () => void }) {
   const b = useApp().bundle!
-  const nav = useNavigate()
+  const navigate = useSheetNavigate()
   const qs = b.cases.indicator_questions.filter((q) => q.indicator_id === indicatorId)
   const go = (to: string) => {
+    navigate(to)
     onPicked()
-    nav(to)
   }
   return (
-    <div className="flex flex-col gap-2">
-      {qs.map((q) => (
-        <button key={q.id} type="button" onClick={() => go(q.case_id ? `/case/${q.case_id}?q=${q.id}` : `/note/${indicatorId}?q=${q.id}`)} className="tap rounded-xl border border-line bg-raised p-3 text-left font-semibold">
-          {q.text}
-        </button>
-      ))}
-      <button type="button" onClick={() => go(`/note/${indicatorId}`)} className="tap rounded-xl border border-dashed border-line p-3 text-left">
+    <div className="flex flex-col gap-3">
+      <div className="overflow-hidden rounded-xl bg-raised">
+        <InsetList>
+          {qs.map((q) => (
+            <li key={q.id}>
+              <button type="button" onClick={() => go(q.case_id ? `/case/${q.case_id}?q=${q.id}` : `/note/${indicatorId}?q=${q.id}`)} className="pressable flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left">
+                <span className="flex-1 font-semibold leading-snug">{q.text}</span>
+                <IconChevronRight className="h-4 w-4 shrink-0 text-muted/70" />
+              </button>
+            </li>
+          ))}
+        </InsetList>
+      </div>
+      <Button kind="secondary" onClick={() => go(`/note/${indicatorId}`)} className="w-full">
         내 질문을 직접 쓰기
-      </button>
+      </Button>
     </div>
   )
 }
@@ -254,4 +272,9 @@ function CoDeterioration({ summary }: { summary: Summary }) {
       </div>
     </Details>
   )
+}
+
+/** 12월 20일 일요일 (KST) */
+function todayLabel(): string {
+  return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
 }

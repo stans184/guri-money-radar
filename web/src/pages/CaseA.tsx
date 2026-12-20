@@ -165,7 +165,7 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
               const v = pair.values[id]
               const card = cards.get(id) as DataCard | undefined
               return (
-                <li key={id} className="flex flex-col gap-0.5 rounded-xl border border-line p-3">
+                <li key={id} className="flex flex-col gap-0.5 rounded-xl bg-raised p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">{id === 'dgs10' ? '명목금리' : id === 'dfii10' ? '물가연동국채 실질금리' : '두 금리의 차이'}</span>
                     <span className="num text-xs text-muted">{card ? b.catalog.indicators.find((i) => i.id === id)?.source.series_id : id.toUpperCase()}</span>
@@ -204,7 +204,7 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
           <Details summary="원자료는 언제든 직접 열람할 수 있습니다 (먼저 생각해 보고 싶다면 닫아 두세요)">
             <div className="flex flex-wrap gap-2">
               {IDS.map((id) => (
-                <Link key={id} to={`/explore/${id}`} className="tap inline-flex items-center rounded-full border border-line px-3 font-semibold no-underline">
+                <Link key={id} to={`/explore/${id}`} className="tap inline-flex items-center rounded-full bg-fill px-3 font-semibold no-underline">
                   {id.toUpperCase()}
                 </Link>
               ))}

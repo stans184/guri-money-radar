@@ -19,7 +19,7 @@ export default function EntryPage() {
   const { entryId = '' } = useParams()
   const { entry, setEntry, error } = useEntry(entryId)
   if (error) return <p className="text-danger">기록을 읽지 못했습니다: {error}</p>
-  if (entry === undefined) return <div className="h-40 animate-pulse rounded-2xl bg-raised" />
+  if (entry === undefined) return <div className="h-40 animate-pulse rounded-[var(--radius-card)] bg-raised" />
   if (entry === null)
     return (
       <Card>
@@ -52,7 +52,7 @@ function EntryView({ entry, onChange }: { entry: JournalEntry; onChange: (e: Jou
   return (
     <div className="flex flex-col gap-4">
       {justSaved && (
-        <div role="status" className="rounded-2xl border border-ok/40 bg-raised p-3 text-sm">
+        <div role="status" className="rounded-[var(--radius-card)] border border-ok/40 bg-raised p-3 text-sm">
           <strong className="text-ok">이 기기에 저장했습니다.</strong> 다른 기기·브라우저와 자동으로 동기화되지 않습니다. 필요하면 <Link to="/settings">설정에서 백업</Link>하세요.
         </div>
       )}
@@ -261,7 +261,7 @@ function EditableThought({ entry, onSaved, onError }: { entry: JournalEntry; onS
 
 function ReviewItem({ r, index }: { r: Review; index: number }) {
   return (
-    <li className="rounded-2xl border border-line p-3">
+    <li className="rounded-xl bg-raised p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
         <span className="font-bold text-ink">복기 {index}</span>
         <span>{formatKst(r.reviewed_at)}</span>

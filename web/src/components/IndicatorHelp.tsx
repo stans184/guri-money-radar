@@ -1,8 +1,7 @@
 // 지표 도움말: 첫 화면에는 측정 대상 / 흔한 오독 / 같이 볼 자료 3가지만, 산식·원문·수정 이력은 펼쳐서 (SPECSHEET §2.2)
-import { Link } from 'react-router'
 import type { Catalog, CatalogIndicator, DataCard, RevisionJson } from '../lib/types'
 import { FREQUENCY_LABEL, MEASUREMENT_LABEL, formatKst, formatValue } from '../lib/format'
-import { Details, ExternalLink, Sheet } from './ui'
+import { Details, ExternalLink, Sheet, SheetAwareLink } from './ui'
 
 export function IndicatorHelpSheet({
   open,
@@ -45,9 +44,9 @@ export function IndicatorHelpBody({ indicator, catalog, card, onNavigate }: { in
         <div className="text-xs font-semibold text-muted">같이 볼 자료</div>
         <div className="mt-1 flex flex-wrap gap-2">
           {pairs.map((p) => (
-            <Link key={p.id} to={`/explore/${p.id}`} onClick={onNavigate} className="tap inline-flex items-center rounded-full border border-line bg-surface px-3 text-sm font-semibold">
+            <SheetAwareLink key={p.id} to={`/explore/${p.id}`} onNavigate={onNavigate} className="tap press-dim inline-flex items-center rounded-full bg-surface px-3.5 text-sm font-semibold text-accent no-underline shadow-[0_0_0_0.5px_var(--color-sep)]">
               {p.short_name ?? p.name}
-            </Link>
+            </SheetAwareLink>
           ))}
         </div>
       </div>
@@ -111,7 +110,7 @@ export function RevisionHistory({ revisions, unit, decimals }: { revisions: Revi
       <div className="font-semibold">최근 정정 이력 (정정치는 덮어쓰지 않고 새 버전으로 추가)</div>
       <ul className="mt-1 flex flex-col gap-1">
         {revisions.map((r) => (
-          <li key={r.observation_date} className="rounded-lg border border-line p-2">
+          <li key={r.observation_date} className="rounded-lg bg-raised p-2">
             <div className="num text-xs font-semibold">관측일 {r.observation_date}</div>
             <ol className="mt-0.5 text-sm">
               {r.versions.map((v, i) => (

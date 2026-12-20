@@ -26,7 +26,7 @@ export function InstallGuide({ compact }: { compact?: boolean }) {
     other: ['브라우저 메뉴에서 ‘설치’ 또는 ‘바로가기 만들기’를 선택합니다.'],
   }
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 text-sm">
+    <div className="surface-adaptive rounded-[var(--radius-card)] p-4 text-sm">
       <div className="mb-1 font-bold">홈 화면에 추가하기 {standalone && <span className="ml-1 text-ok">— 지금 홈 화면 앱으로 실행 중</span>}</div>
       {!compact && <p className="mb-2 text-muted">설치하지 않아도 모든 기능을 쓸 수 있습니다. 다만 Safari 탭과 홈 화면 앱은 기록 저장 공간이 서로 다를 수 있습니다.</p>}
       <ol className="list-decimal pl-5">

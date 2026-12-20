@@ -33,7 +33,7 @@ export default function JournalPage() {
     <div className="flex flex-col gap-4">
       <PageTitle sub="자동 첨부된 관찰 사실(🔒)과 내가 쓴 해석(✎)이 나뉘어 저장됩니다. 이 기기에만 저장됨.">내 기록</PageTitle>
       {backupOld && (
-        <div className="rounded-2xl border border-warn/40 bg-warn-soft p-3 text-sm">
+        <div className="rounded-[var(--radius-card)] border border-warn/40 bg-warn-soft p-3 text-sm">
           {lastBackup ? '마지막 백업 후 30일이 지났습니다.' : '아직 백업 파일을 만든 적이 없습니다.'} 브라우저 데이터 삭제나 기기 변경에 대비해 백업해 두세요.{' '}
           <LinkButton to="/settings" kind="ghost" className="px-1">
             백업 열기
@@ -53,7 +53,7 @@ export default function JournalPage() {
       />
       {error && <p className="text-sm text-danger">이 기기의 기록을 읽지 못했습니다: {error}</p>}
       {entries === null && !error ? (
-        <div className="h-24 animate-pulse rounded-2xl bg-raised" />
+        <div className="h-24 animate-pulse rounded-[var(--radius-card)] bg-raised" />
       ) : rows.length === 0 ? (
         <Empty>
           {entries && entries.length ? (

@@ -57,7 +57,7 @@ function Shared() {
           <Button kind="primary" onClick={() => setUseLatest(true)}>
             최신 자료로 같은 질문 열기
           </Button>
-          <Link to="/" className="tap inline-flex items-center rounded-xl border border-line px-4 font-semibold no-underline">
+          <Link to="/" className="tap inline-flex items-center rounded-xl bg-fill px-4 font-semibold text-accent no-underline">
             오늘 탭으로
           </Link>
         </div>
@@ -66,7 +66,7 @@ function Shared() {
   }
   const s = expired ? b.summary : (summary as Summary)
   const notice = (
-    <div className="rounded-2xl border border-accent/40 bg-accent-soft p-3 text-sm">
+    <div className="rounded-[var(--radius-card)] border border-accent/40 bg-accent-soft p-3 text-sm">
       <span className="font-semibold">공유된 질문</span> — 기준 시각 {formatKst(s.decision_at)}
       {s.snapshot_id !== b.summary.snapshot_id ? ' (과거 스냅샷과 동일 시점으로 재현)' : ' (최신 스냅샷)'}
       {expired && ' · 당시 자료 만료로 최신 자료 표시'}. 다른 사람의 메모는 링크에 담기지 않습니다.

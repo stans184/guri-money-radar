@@ -31,7 +31,7 @@ export default function ReviewFlowPage() {
   const { entry, error } = useEntry(entryId)
   const b = useApp().bundle
   if (error) return <p className="text-danger">기록을 읽지 못했습니다: {error}</p>
-  if (entry === undefined) return <div className="h-40 animate-pulse rounded-2xl bg-raised" />
+  if (entry === undefined) return <div className="h-40 animate-pulse rounded-[var(--radius-card)] bg-raised" />
   if (entry === null) return <p className="text-muted">이 기기에서 기록을 찾을 수 없습니다.</p>
   if (!b)
     return (
@@ -245,7 +245,7 @@ function Flow({ entry }: { entry: JournalEntry }) {
                   </ul>
                 </div>
               )}
-              <div className="rounded-xl border border-line p-3">
+              <div className="rounded-xl bg-raised p-3">
                 <div className="mb-1 text-xs font-semibold text-muted">당시 마지막 관측일 → 최신 관측일 변화</div>
                 <EvidenceList items={newEvidence} />
               </div>

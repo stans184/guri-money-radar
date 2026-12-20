@@ -30,7 +30,7 @@ export function ShareButton({ questionId, snapshotId, period }: { questionId: st
         <Button onClick={copy}>질문 링크 복사</Button>
         <span className="text-xs text-muted">{state === 'copied' ? '복사했습니다 — 개인 메모는 담기지 않습니다' : '질문·기준 스냅샷·기간만 담깁니다'}</span>
       </div>
-      {state === 'manual' && <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="tap w-full rounded-lg border border-line bg-raised px-2 text-xs" aria-label="질문 링크" />}
+      {state === 'manual' && <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="tap w-full rounded-lg bg-fill px-2 text-xs" aria-label="질문 링크" />}
     </div>
   )
 }
