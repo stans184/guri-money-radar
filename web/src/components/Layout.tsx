@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router'
-import { useApp } from '../lib/store'
+import { setSwUpdateReady, useApp } from '../lib/store'
+import { applyWaitingUpdate } from '../lib/serviceWorker'
 import { formatKst } from '../lib/format'
 import { useKeyboardInset } from '../lib/hooks'
 import { SYNC_LABEL } from '../lib/status'
@@ -169,8 +170,11 @@ function UpdateBanner() {
         disabled={busy}
         onClick={async () => {
           setBusy(true)
-          const reg = await navigator.serviceWorker?.getRegistration()
-          reg?.waiting?.postMessage({ type: 'GMR_SKIP_WAITING' })
+          try {
+            if (!(await applyWaitingUpdate())) setSwUpdateReady(false)
+          } catch {
+            setBusy(false)
+          }
         }}
       >
         새 버전 적용

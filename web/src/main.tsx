@@ -20,13 +20,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
         })
       })
       .catch(() => undefined)
-    // 사용자가 '새 버전 적용'을 누른 경우에만 새 SW 가 활성화되며, 그때 한 번 다시 연다
-    let reloaded = false
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloaded) return
-      reloaded = true
-      window.location.reload()
-    })
+    // 첫 설치나 다른 탭의 업데이트로 제어권이 바뀌어도 이 탭은 그대로 둔다.
+    navigator.serviceWorker.addEventListener('controllerchange', () => setSwUpdateReady(false))
   })
 }
 
