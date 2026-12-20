@@ -91,11 +91,14 @@ def quarterly_flows(flow: list[Fact]) -> list[dict]:
         for q, f in enumerate(items, start=1):
             if f.days is None or f.days > 380:
                 continue
-            if prev is None and f.days > 100:
-                prev = f  # 첫 분기 없이 누적만 있으면 단독 값을 만들 수 없다 (다음 차감의 기준으로만 사용)
+            q_start = (prev.end + timedelta(days=1)) if prev else start
+            days = (f.end - q_start).days + 1
+            if not 70 <= days <= 115:
+                # 누적값 사이에 한 분기 이상 빠졌으면 차액을 분기 값으로 쓰지 않는다.
+                if days > 115:
+                    prev = f
                 continue
             single = compute.quarter_cogs_from_cumulative(f.value, prev.value if prev else None, 1 if prev is None else q)
-            q_start = (prev.end + timedelta(days=1)) if prev else start
             out.append({"start": q_start.isoformat(), "end": f.end.isoformat(), "value": single, "cumulative": f.value, "basis_note": "YTD-differenced" if prev else "as reported"})
             prev = f
     # 같은 분기 말에 직접 보고된 3개월 값과 차감 값이 모두 있으면 직접 보고값을 우선
@@ -119,6 +122,8 @@ def dio_series(inventory: list[Fact], cogs_quarters: list[dict]) -> list[dict]:
         if i == 0:
             continue
         begin = ends[i - 1]
+        if q.get("start") and date.fromisoformat(q["start"]) != date.fromisoformat(begin) + timedelta(days=1):
+            continue
         days = (date.fromisoformat(end) - date.fromisoformat(begin)).days
         if not (70 <= days <= 115):
             continue  # 직전 분기 재고가 누락된 경우 반기·연간 일수를 분기 원가에 곱하지 않는다

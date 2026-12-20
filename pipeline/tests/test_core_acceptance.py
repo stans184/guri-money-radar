@@ -379,6 +379,17 @@ def test_ac09_capex_basis_mismatch_withholds_achievement():
     assert ok["achievement_pct"] == 90.4
 
 
+def test_ac09_capex_requires_compatible_reporting_periods_and_basis():
+    actual = {"value": 50, "basis": "cash_ppe", "period": "FY27Q1", "period_type": "quarter"}
+    guidance = {**actual, "value": 100}
+    assert compute.capex_achievement(actual, guidance)["achievement_pct"] == 50.0
+    for invalid in ({**guidance, "period": "FY26Q1"}, {**guidance, "period": None}):
+        result = compute.capex_achievement(actual, invalid)
+        assert result["achievement_pct"] is None and "period_mismatch" in result["reason"]
+    assert compute.capex_achievement({"value": 50}, {"value": 100})["achievement_pct"] is None
+    assert compute.capex_achievement({**actual, "value": None}, guidance)["achievement_pct"] is None
+
+
 def test_dio_with_cumulative_cogs():
     q2 = compute.quarter_cogs_from_cumulative(220.0, 100.0, 2)
     assert q2 == 120.0

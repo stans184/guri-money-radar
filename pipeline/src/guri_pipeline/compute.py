@@ -431,12 +431,17 @@ def capex_achievement(actual: dict, guidance: dict) -> dict:
     actual/guidance: {"value": float, "basis": "cash_ppe"|"company_defined_incl_leases"|..., "period": "FY27Q1"|"FY27"}
     """
     reasons = []
-    if actual.get("basis") != guidance.get("basis"):
+    if not actual.get("basis") or actual.get("basis") != guidance.get("basis"):
         reasons.append(f"basis_mismatch:{actual.get('basis')}!={guidance.get('basis')}")
-    if actual.get("period_type") != guidance.get("period_type"):
-        reasons.append(f"period_mismatch:{actual.get('period_type')}!={guidance.get('period_type')}")
+    if not actual.get("period") and not actual.get("period_type"):
+        reasons.append("period_missing")
+    for key in ("period", "period_type"):
+        if actual.get(key) != guidance.get(key):
+            reasons.append(f"period_mismatch:{actual.get(key)}!={guidance.get(key)}")
     if reasons:
         return {"achievement_pct": None, "reason": ";".join(reasons)}
+    if actual.get("value") is None:
+        return {"achievement_pct": None, "reason": "actual_missing"}
     if not guidance.get("value"):
         return {"achievement_pct": None, "reason": "guidance_missing"}
     return {"achievement_pct": _r(actual["value"] / guidance["value"] * 100, 1), "reason": None}

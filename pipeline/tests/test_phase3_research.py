@@ -190,6 +190,22 @@ def test_sec_user_agent_required(monkeypatch):
         sec.user_agent()
 
 
+def test_sec_skips_nonadjacent_ytd_flows_but_recovers_next_quarter():
+    def fact(end, value):
+        return sec.Fact(sec.CAPEX_CASH, date(2099, 1, 1), date.fromisoformat(end), value, 2099, None, "10-Q", date(2100, 1, 1))
+
+    result = sec.quarterly_flows([fact("2099-03-31", 10), fact("2099-09-30", 60), fact("2099-12-31", 100)])
+    assert [(r["end"], r["value"]) for r in result] == [("2099-03-31", 10), ("2099-12-31", 40)]
+
+
+def test_sec_dio_requires_cogs_to_cover_the_inventory_period():
+    inventory = [
+        sec.Fact(sec.INVENTORY, None, date(2099, m, 30), 100, 2099, None, "10-Q", date(2099, 10, 10))
+        for m in (6, 9)
+    ]
+    assert sec.dio_series(inventory, [{"start": "2099-04-01", "end": "2099-09-30", "value": 220}]) == []
+
+
 def test_dart_extract_quarter_vs_cumulative():
     rows = [
         {"account_nm": "재고자산", "thstrm_amount": "50,000", "frmtrm_amount": "45,000"},
