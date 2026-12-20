@@ -74,6 +74,7 @@ export const MEASUREMENT_LABEL: Record<string, string> = {
   survey: '설문',
   estimate: '전망·추정',
   ratio: '비율·차이·지수',
+  position: '포지션(계약 수)',
 }
 
 export const FREQUENCY_LABEL: Record<string, string> = {

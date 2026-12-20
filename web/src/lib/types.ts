@@ -3,7 +3,7 @@
 export type DataValidity = 'valid' | 'fetch_failed' | 'insufficient_history' | 'restricted_link_only'
 export type ScheduleState = 'on_schedule' | 'pending_release' | 'overdue'
 export type ClientSyncState = 'online_fresh' | 'offline_cached' | 'refresh_failed' | 'no_cache'
-export type MeasurementType = 'price' | 'stock' | 'flow' | 'amount' | 'volume' | 'survey' | 'estimate' | 'ratio'
+export type MeasurementType = 'price' | 'stock' | 'flow' | 'amount' | 'volume' | 'survey' | 'estimate' | 'ratio' | 'position'
 export type RiskDirection = 'higher_is_riskier' | 'lower_is_riskier' | 'two_sided' | 'context_dependent'
 export type Frequency = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'intramonth'
 
@@ -263,7 +263,7 @@ export interface Catalog {
   schema_version: string
   rule_version: string
   checked_at: string
-  topics: { id: string; name: string; area: 'macro' | 'semis_ai'; order: number }[]
+  topics: { id: string; name: string; area: 'macro' | 'semis_ai' | 'crypto'; order: number }[]
   indicators: CatalogIndicator[]
 }
 

@@ -14,7 +14,8 @@
     { "id": "real_economy", "name": "실물경제", "area": "macro", "order": 4 },
     { "id": "earnings", "name": "기업 실적·밸류", "area": "semis_ai", "order": 5 },
     { "id": "sentiment", "name": "투자 심리·포지셔닝", "area": "macro", "order": 6 },
-    { "id": "semis_ai", "name": "반도체·AI 특화", "area": "semis_ai", "order": 7 }
+    { "id": "semis_ai", "name": "반도체·AI 특화", "area": "semis_ai", "order": 7 },
+    { "id": "crypto", "name": "비트코인 선물 포지션·가격", "area": "crypto", "order": 8 }
   ],
   "indicators": [
     {
@@ -1210,6 +1211,183 @@
       "formula_spec": null,
       "risk_direction": "lower_is_riskier",
       "release": { "kind": "manual", "pending_window_hours": 48, "grace_hours": 120 },
+      "required_for_alerts": false
+    },
+    {
+      "id": "cftc_btc_lev_net",
+      "name": "CME 비트코인 선물 · 레버리지 펀드 순포지션",
+      "short_name": "BTC 선물 레버리지 펀드",
+      "topic": "crypto",
+      "phase": 2,
+      "frequency": "weekly",
+      "source": {
+        "provider": "CFTC · Commitments of Traders (TFF, 선물+옵션 결합)",
+        "series_id": "yw9f-hn96 · 133741",
+        "url": "https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Combined/yw9f-hn96",
+        "rights_url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
+        "rights_label": "미 연방정부 저작물 (Public Domain)",
+        "citation": "U.S. Commodity Futures Trading Commission, Traders in Financial Futures (Futures and Options Combined), Bitcoin - Chicago Mercantile Exchange (133741)."
+      },
+      "fetch": { "kind": "cftc", "dataset": "yw9f-hn96", "contract_code": "133741", "measure": "lev_money_net" },
+      "history_start": "2018-04-10",
+      "history_end": null,
+      "vintage_support": "none",
+      "publication_policy": "public_series",
+      "publication_scope": { "raw": true, "derived": true, "chart": true },
+      "checked_at": "2026-12-20",
+      "measurement_type": "position",
+      "measures_what": "CFTC 금융선물 보유자 보고서(TFF, 선물+옵션 결합)의 CME 비트코인 선물에서 레버리지 펀드(헤지펀드·CTA 등)가 가진 매수 계약 − 매도 계약. 1계약 = 5 BTC.",
+      "plain_summary": "헤지펀드 같은 레버리지 투자자가 CME 비트코인 선물에서 사는 쪽과 파는 쪽 중 어디에 더 많이 서 있는지",
+      "unit_example": "(예시 수치) −3,000계약이면 매도 계약이 매수보다 3,000계약(약 15,000 BTC) 많다는 뜻이다.",
+      "interpretation_limits": [
+        "현물 ETF 매수와 선물 매도를 묶은 차익거래(베이시스 거래)가 섞여 있어 순매도를 하락 베팅으로 단정할 수 없다.",
+        "화요일 기준 포지션이 금요일에 발표되므로 사흘 늦은 자료다.",
+        "CME 밖의 거래소(해외 무기한 선물 등) 포지션은 포함되지 않는다."
+      ],
+      "common_misreadings": [
+        "레버리지 펀드 순매도를 곧 가격 하락 신호로 읽는다.",
+        "계약 수를 BTC 수량으로 착각한다(1계약 = 5 BTC)."
+      ],
+      "pair_with_indicators": ["cftc_btc_am_net", "cftc_btc_oi", "btc_usd"],
+      "unit": "계약",
+      "diff_unit": "계약",
+      "value_decimals": 0,
+      "formula_spec": null,
+      "risk_direction": "two_sided",
+      "release": { "kind": "weekly_offset", "offset_days": 3, "local_time": "15:30", "tz": "America/New_York", "pending_window_hours": 24, "grace_hours": 96 },
+      "release_example": "화요일 기준 포지션 → 같은 주 금요일 15:30(미 동부, 한국 시각 토요일 새벽) 발표. 미국 공휴일·정부 셧다운 때는 늦어진다.",
+      "required_for_alerts": false
+    },
+    {
+      "id": "cftc_btc_am_net",
+      "name": "CME 비트코인 선물 · 자산운용사 순포지션",
+      "short_name": "BTC 선물 자산운용사",
+      "topic": "crypto",
+      "phase": 2,
+      "frequency": "weekly",
+      "source": {
+        "provider": "CFTC · Commitments of Traders (TFF, 선물+옵션 결합)",
+        "series_id": "yw9f-hn96 · 133741",
+        "url": "https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Combined/yw9f-hn96",
+        "rights_url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
+        "rights_label": "미 연방정부 저작물 (Public Domain)",
+        "citation": "U.S. Commodity Futures Trading Commission, Traders in Financial Futures (Futures and Options Combined), Bitcoin - Chicago Mercantile Exchange (133741)."
+      },
+      "fetch": { "kind": "cftc", "dataset": "yw9f-hn96", "contract_code": "133741", "measure": "asset_mgr_net" },
+      "history_start": "2018-04-10",
+      "history_end": null,
+      "vintage_support": "none",
+      "publication_policy": "public_series",
+      "publication_scope": { "raw": true, "derived": true, "chart": true },
+      "checked_at": "2026-12-20",
+      "measurement_type": "position",
+      "measures_what": "CFTC TFF 보고서(선물+옵션 결합)의 CME 비트코인 선물에서 자산운용사(연기금·뮤추얼펀드·ETF 운용사 등 기관)가 가진 매수 계약 − 매도 계약. 1계약 = 5 BTC.",
+      "plain_summary": "기관 자산운용사가 CME 비트코인 선물에서 순매수 쪽인지 순매도 쪽인지",
+      "unit_example": "(예시 수치) +2,500계약이면 매수 계약이 매도보다 2,500계약(약 12,500 BTC) 많다는 뜻이다.",
+      "interpretation_limits": [
+        "선물 기반 펀드의 만기 교체(롤오버) 일정이 포지션 변화에 섞인다.",
+        "현물 ETF가 직접 보유한 비트코인은 포함되지 않는다.",
+        "화요일 기준 포지션이 금요일에 발표되므로 사흘 늦은 자료다."
+      ],
+      "common_misreadings": [
+        "자산운용사 순매수 증가를 곧 현물 매수세로 본다.",
+        "한 주의 변화를 추세로 단정한다."
+      ],
+      "pair_with_indicators": ["cftc_btc_lev_net", "cftc_btc_oi", "btc_usd"],
+      "unit": "계약",
+      "diff_unit": "계약",
+      "value_decimals": 0,
+      "formula_spec": null,
+      "risk_direction": "two_sided",
+      "release": { "kind": "weekly_offset", "offset_days": 3, "local_time": "15:30", "tz": "America/New_York", "pending_window_hours": 24, "grace_hours": 96 },
+      "release_example": "화요일 기준 포지션 → 같은 주 금요일 15:30(미 동부, 한국 시각 토요일 새벽) 발표. 미국 공휴일·정부 셧다운 때는 늦어진다.",
+      "required_for_alerts": false
+    },
+    {
+      "id": "cftc_btc_oi",
+      "name": "CME 비트코인 선물·옵션 미결제약정",
+      "short_name": "BTC 선물 미결제약정",
+      "topic": "crypto",
+      "phase": 2,
+      "frequency": "weekly",
+      "source": {
+        "provider": "CFTC · Commitments of Traders (TFF, 선물+옵션 결합)",
+        "series_id": "yw9f-hn96 · 133741",
+        "url": "https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Combined/yw9f-hn96",
+        "rights_url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
+        "rights_label": "미 연방정부 저작물 (Public Domain)",
+        "citation": "U.S. Commodity Futures Trading Commission, Traders in Financial Futures (Futures and Options Combined), Bitcoin - Chicago Mercantile Exchange (133741)."
+      },
+      "fetch": { "kind": "cftc", "dataset": "yw9f-hn96", "contract_code": "133741", "measure": "open_interest" },
+      "history_start": "2018-04-10",
+      "history_end": null,
+      "vintage_support": "none",
+      "publication_policy": "public_series",
+      "publication_scope": { "raw": true, "derived": true, "chart": true },
+      "checked_at": "2026-12-20",
+      "measurement_type": "position",
+      "measures_what": "CFTC TFF 보고서(선물+옵션 결합)에서 아직 청산되지 않은 CME 비트코인 계약 총수. 옵션은 선물 환산 계약 수로 합산된다. 1계약 = 5 BTC.",
+      "plain_summary": "CME 비트코인 선물·옵션에 아직 걸려 있는 계약이 얼마나 쌓였는지",
+      "unit_example": "(예시 수치) 21,000계약은 약 105,000 BTC 규모의 계약이 열려 있다는 뜻이다.",
+      "interpretation_limits": [
+        "계약마다 매수자와 매도자가 한 명씩 있으므로 미결제약정 증가만으로 매수세인지 매도세인지 알 수 없다.",
+        "매월 만기(마지막 금요일) 전후로 자연스럽게 줄었다가 다시 늘어난다."
+      ],
+      "common_misreadings": [
+        "미결제약정 증가를 상승 신호로 읽는다.",
+        "미결제약정을 거래량으로 착각한다."
+      ],
+      "pair_with_indicators": ["cftc_btc_lev_net", "cftc_btc_am_net"],
+      "unit": "계약",
+      "diff_unit": "계약",
+      "value_decimals": 0,
+      "formula_spec": null,
+      "risk_direction": "two_sided",
+      "release": { "kind": "weekly_offset", "offset_days": 3, "local_time": "15:30", "tz": "America/New_York", "pending_window_hours": 24, "grace_hours": 96 },
+      "release_example": "화요일 기준 포지션 → 같은 주 금요일 15:30(미 동부, 한국 시각 토요일 새벽) 발표. 미국 공휴일·정부 셧다운 때는 늦어진다.",
+      "required_for_alerts": false
+    },
+    {
+      "id": "btc_usd",
+      "name": "비트코인 가격 (Coinbase)",
+      "short_name": "비트코인 가격",
+      "topic": "crypto",
+      "phase": 2,
+      "frequency": "daily",
+      "source": {
+        "provider": "FRED (Coinbase)",
+        "series_id": "CBBTCUSD",
+        "url": "https://fred.stlouisfed.org/series/CBBTCUSD",
+        "rights_url": "https://fred.stlouisfed.org/series/CBBTCUSD",
+        "rights_label": "Copyrighted: Citation Required (Coinbase 사전 서면 허가 없는 복제 금지)",
+        "citation": "Coinbase, Coinbase Bitcoin [CBBTCUSD], retrieved from FRED, Federal Reserve Bank of St. Louis."
+      },
+      "fetch": { "kind": "fred", "series_id": "CBBTCUSD", "local_only": true },
+      "history_start": "2014-12-01",
+      "history_end": null,
+      "history_note": "FRED 시리즈 주석: Coinbase 데이터는 사전 서면 허가 없이 어떤 형태로도 복제할 수 없다. 공개 앱은 출처 링크만, 개인 PC 로컬 빌드에서만 수치를 다룬다.",
+      "vintage_support": "alfred",
+      "publication_policy": "link_only",
+      "publication_scope": { "raw": false, "derived": false, "chart": false },
+      "checked_at": "2026-12-20",
+      "measurement_type": "price",
+      "measures_what": "Coinbase 거래소의 비트코인 달러 가격(매일 17시 PST 기준, 주말 포함).",
+      "plain_summary": "비트코인 1개의 달러 가격",
+      "unit_example": "(예시 수치) 50,000달러라면 비트코인 1개를 사는 데 5만 달러가 든다는 뜻이다.",
+      "interpretation_limits": [
+        "한 거래소의 가격이라 다른 거래소나 원화 거래소(김치 프리미엄)와 다를 수 있다.",
+        "주말에도 거래되므로 주식·금리 지표와 날짜를 맞춰 비교해야 한다."
+      ],
+      "common_misreadings": [
+        "하루 가격 변동을 곧바로 시장 유동성 변화로 연결한다."
+      ],
+      "pair_with_indicators": ["cftc_btc_lev_net", "cftc_btc_am_net", "net_liquidity", "dfii10"],
+      "unit": "달러",
+      "diff_unit": "달러",
+      "value_decimals": 0,
+      "formula_spec": null,
+      "risk_direction": "two_sided",
+      "release": { "kind": "daily_next_bd", "local_time": "19:00", "tz": "America/Chicago", "pending_window_hours": 6, "grace_hours": 48 },
       "required_for_alerts": false
     }
   ]

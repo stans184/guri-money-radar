@@ -25,9 +25,10 @@ function Explore() {
     byTopic.set(t, [...(byTopic.get(t) ?? []), c])
   }
   const catalog = new Map(b.catalog.indicators.map((i) => [i.id, i]))
-  const areas: { id: 'macro' | 'semis_ai'; name: string }[] = [
+  const areas: { id: 'macro' | 'semis_ai' | 'crypto'; name: string }[] = [
     { id: 'macro', name: '거시경제' },
     { id: 'semis_ai', name: '반도체·AI' },
+    { id: 'crypto', name: '비트코인' },
   ]
   return (
     <div className="flex flex-col gap-4">

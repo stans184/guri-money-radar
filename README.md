@@ -65,6 +65,7 @@ uv run --project pipeline python -m guri_pipeline.filings.cli sec MSFT --out ../
 
 ## 권리 확인이 필요한 항목
 
+- 비트코인 가격(FRED `CBBTCUSD`, Coinbase)은 시리즈 주석에 ‘Coinbase 사전 서면 허가 없는 복제 금지’가 있어 공개 앱은 출처 링크만 보여 줍니다. 공개 앱의 비트코인 흐름은 미 연방정부 저작물인 CFTC 투자자별 포지션 보고서(CME 비트코인 선물: 레버리지 펀드·자산운용사 순포지션, 미결제약정)로 봅니다.
 - 관세청 품목별 수출입실적(HS 8542/854232)은 이용허락 범위 확인 전이라 `link_only` 로 두었습니다. 확인 후 카탈로그의 `publication_policy` 를 `public_series` 로 바꾸면 공개 빌드에 포함됩니다.
 - FRED `Copyrighted: Citation Required` 시리즈(T10YIE·NFCI·RRPONTSYD)는 출처 표기와 함께 공개합니다.
 

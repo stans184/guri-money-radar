@@ -125,6 +125,9 @@
     { "id": "q_ic4wsa_why", "indicator_id": "ic4wsa", "text": "실업수당 청구 변화는 일시적 요인(명절·기상)일까, 추세일까?", "case_id": null },
     { "id": "q_nfci_why", "indicator_id": "nfci", "text": "금융환경지수 변화는 어떤 구성 요소(위험·신용·레버리지)에서 왔을까?", "case_id": null },
     { "id": "q_net_liquidity_why", "indicator_id": "net_liquidity", "text": "순유동성 추정치 변화는 총자산·TGA·역레포 중 어느 항목에서 왔을까?", "case_id": null },
-    { "id": "q_kr_semis_why", "indicator_id": "kr_semis_exports_monthly", "text": "반도체 수출액 증가는 물량·단가·제품 믹스 중 무엇 때문일까?", "case_id": "case_b_semis_exports" }
+    { "id": "q_kr_semis_why", "indicator_id": "kr_semis_exports_monthly", "text": "반도체 수출액 증가는 물량·단가·제품 믹스 중 무엇 때문일까?", "case_id": "case_b_semis_exports" },
+    { "id": "q_cftc_btc_lev_net_why", "indicator_id": "cftc_btc_lev_net", "text": "레버리지 펀드 순매도가 늘었다면 하락 베팅일까, 현물 ETF와 묶인 차익거래일까?", "case_id": null },
+    { "id": "q_cftc_btc_am_net_why", "indicator_id": "cftc_btc_am_net", "text": "자산운용사 순포지션 변화는 새 자금 유입일까, 만기 교체(롤오버) 때문일까?", "case_id": null },
+    { "id": "q_cftc_btc_oi_why", "indicator_id": "cftc_btc_oi", "text": "미결제약정이 늘었다면 자산운용사와 레버리지 펀드 중 누가 포지션을 키웠을까?", "case_id": null }
   ]
 }

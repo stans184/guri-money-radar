@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import RULE_VERSION, SCHEMA_VERSION, compute, fixtures, snapshot
 from .allowlist import assert_public_tree, is_publishable, public_catalog, restricted_ids
-from .fetchers import fred
+from .fetchers import cftc, fred
 from .fetchers.curated import load_kr_semis, load_watchlist, monthly_incoming
 from .status import estimated_release_for_observation
 from .timeutil import iso, iso_kst, now_utc, parse_dt, snapshot_id_for
@@ -57,9 +57,15 @@ def _mark_backfill(obs: list[IncomingObservation], ind: dict, validated_at: date
 def fetch_all(ctx: snapshot.BuildContext, now: datetime, api_key: str | None) -> dict[str, list[IncomingObservation]]:
     results: dict[str, list[IncomingObservation]] = {}
     client = fred.make_client() if ctx.mode in ("public", "local") else None
+    cot_cache: dict[tuple[str, str], list] = {}
     try:
         for ind in ctx.catalog["indicators"]:
             f = ind.get("fetch", {})
+            if f.get("kind") == "cftc":
+                if ctx.mode != "local" and not is_publishable(ind):
+                    continue
+                fetch_cftc(ctx, ind, now, results, client, cot_cache)
+                continue
             if f.get("kind") != "fred":
                 continue
             if ctx.mode != "local" and not is_publishable(ind):
@@ -99,6 +105,29 @@ def fetch_all(ctx: snapshot.BuildContext, now: datetime, api_key: str | None) ->
     if ctx.mode == "local":
         fetch_local(ctx, now, results)
     return results
+
+
+def fetch_cftc(ctx, ind: dict, now: datetime, results: dict, client, cot_cache: dict) -> None:
+    """CFTC 포지션 보고서: 같은 계약은 한 번만 요청해 측정값별 시계열로 나눈다."""
+    iid = ind["id"]
+    f = ind["fetch"]
+    start = _fetch_start(ind, now)
+    try:
+        if ctx.mode == "fixture":
+            obs = fixtures.fetch_fixture(ind, now, start)
+            mode, ref = "fixture", f"fixture:{iid}"
+        else:
+            key = (f["dataset"], f["contract_code"])
+            if key not in cot_cache:
+                cot_cache[key] = cftc.fetch_contract(client, f["dataset"], f["contract_code"], start.isoformat())
+            obs = cftc.measure_series(cot_cache[key], f["measure"])
+            mode, ref = "cftc_socrata", f"cftc/{f['dataset']}?code={f['contract_code']}&measure={f['measure']}"
+        if ctx.store.is_empty(iid):
+            _mark_backfill(obs, ind, now)
+        results[iid] = obs
+        ctx.fetch_results[iid] = {"ok": True, "mode": mode, "source_ref": ref, "count": len(obs)}
+    except Exception as e:  # noqa: BLE001 - 지표별 실패 격리
+        ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
 def fetch_local(ctx: snapshot.BuildContext, now: datetime, results: dict[str, list[IncomingObservation]]) -> None:

@@ -33,6 +33,10 @@ SPECS: dict[str, dict] = {
     "walcl": dict(base=6600000.0, vol=7000.0, decimals=0, freq=2),
     "wdtgal": dict(base=800000.0, vol=28000.0, decimals=0, freq=2),
     "wtregen": dict(base=790000.0, vol=22000.0, decimals=0, freq=2),
+    # CFTC 포지션: 화요일 기준 (weekday 1)
+    "cftc_btc_lev_net": dict(base=-3000.0, vol=600.0, decimals=0, freq=1),
+    "cftc_btc_am_net": dict(base=2500.0, vol=400.0, decimals=0, freq=1),
+    "cftc_btc_oi": dict(base=21000.0, vol=900.0, decimals=0, freq=1, floor=0.0),
 }
 # 사례 A 연습을 위한 가상 장면: 2099-01-12 → 2099-01-14 명목 +15bp = 실질 +9bp + 차이 +6bp
 SCENARIO = {
