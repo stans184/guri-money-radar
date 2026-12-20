@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CardState, ClientSyncState, IndicatorCard, SourceLinkCard } from '../lib/types'
-import { reasonLabel, recomputeSchedule, SCHEDULE_LABEL, SYNC_LABEL, VALIDITY_LABEL } from '../lib/status'
+import { reasonLabel, scheduleOf, SCHEDULE_LABEL, SYNC_LABEL, VALIDITY_LABEL, type ReleaseLike } from '../lib/status'
 import { DIRECTION_LABEL, direction, formatDelta, formatKst, formatNumber, formatValue } from '../lib/format'
 import { Badge, cx, ExternalLink } from './ui'
 
@@ -8,17 +8,6 @@ export function SyncBadge({ state }: { state: ClientSyncState | 'loading' }) {
   if (state === 'loading') return <Badge>불러오는 중</Badge>
   const tone = state === 'online_fresh' ? 'ok' : state === 'no_cache' ? 'danger' : 'warn'
   return <Badge tone={tone}>{SYNC_LABEL[state]}</Badge>
-}
-
-type ReleaseLike = { pending_window_hours?: number; grace_hours?: number } | undefined
-
-/** 프론트엔드 자가 감지: 현재 시각과 next_expected_at 비교 (Actions 예약 지연·누락 대비) */
-export function scheduleOf(card: IndicatorCard, now: Date, release?: ReleaseLike) {
-  const nextAt = 'next_expected_at' in card ? card.next_expected_at : undefined
-  if (!nextAt) return card.state.schedule_state
-  const pending = release?.pending_window_hours ?? (card.frequency === 'daily' ? 3 : 24)
-  const grace = release?.grace_hours ?? 36
-  return recomputeSchedule(nextAt, now, pending, grace)
 }
 
 /** 3축 상태를 각각 독립 표시: 관측 유효성 · 발표 일정 (기기 연결 상태는 상단 배지) */

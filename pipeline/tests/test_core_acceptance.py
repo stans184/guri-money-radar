@@ -302,6 +302,25 @@ def test_co_deterioration_local_mode_evaluates_valid_link_only_indicator():
     assert r["domains"]["credit"]["indicator_id"] == "hy_oas"
 
 
+def test_ac07_missing_required_zscore_cannot_clear_a_previous_alert(tmp_path):
+    from guri_pipeline.snapshot import BuildContext, checks
+
+    ctx = BuildContext({"indicators": [ind("nfci")]}, {}, VersionStore(tmp_path), "public")
+    card = {"id": "nfci", "card_kind": "data", "state": {"data_validity": "valid", "schedule_state": "on_schedule"},
+            "velocity": {"zscore": None, "reason": "insufficient_samples"}}
+    result = checks(ctx, [card], {"checks": {"alert": {"status": "active"}}}, parse_dt("2099-01-01T01:00:00Z"))
+    assert result["alert"]["status"] == "held"
+    assert result["alert"]["shown_status"] == "active"
+    assert result["alert"]["reasons"] == ["nfci:insufficient_history"]
+
+
+def test_overdue_domain_cannot_present_old_deterioration_as_current():
+    result = status.co_deterioration({"credit": {
+        "indicator_id": "nfci", "deteriorating": True, "data_validity": "valid", "schedule_state": "overdue",
+    }})
+    assert result["domains"]["credit"]["state"] == "unconfirmed"
+
+
 # ---------------------------------------------------------------- 순유동성 단일 정의
 def test_net_liquidity_requires_same_wednesday():
     wed = date(2099, 1, 14)

@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { DataGate, PageTitle } from '../components/Layout'
-import { DeltaPill, SourceLinkCardView, Sparkline, StateBadges, ValueText, scheduleOf } from '../components/Status'
+import { DeltaPill, SourceLinkCardView, Sparkline, StateBadges, ValueText } from '../components/Status'
 import { Badge, Button, Card, Details, GroupHeader, InsetList, LinkButton, RowLink, SectionTitle } from '../components/ui'
 import { IconSparkle } from '../components/icons'
 import { InstallTip } from '../components/Notices'
@@ -11,7 +11,7 @@ import { AskAISheet, currentAppUrl, type BriefBuilder } from '../components/AskA
 import { useApp } from '../lib/store'
 import { buildChangeBrief } from '../lib/aiBrief'
 import { CHANGE_TYPE_LABEL, formatKst } from '../lib/format'
-import { DOMAIN_LABEL, formatAlertReason, reasonLabel } from '../lib/status'
+import { checksAt, DOMAIN_LABEL, formatAlertReason, reasonLabel, scheduleOf } from '../lib/status'
 import { useNow } from '../lib/hooks'
 import { isDataCard, useCatalogMap, useCards } from '../lib/useData'
 import type { DiffChange, Summary } from '../lib/types'
@@ -117,7 +117,7 @@ function Today() {
         <p className="px-4 pt-1.5 text-xs text-muted">현재 시각과 다음 발표 예정 시각을 이 기기에서 직접 비교합니다.</p>
       </section>
 
-      <CoDeterioration summary={s} catalog={catalog} />
+      <CoDeterioration ch={checksAt(s, catalog, now)} catalog={catalog} />
 
       <InstallTip />
 
@@ -162,8 +162,7 @@ function Headline({ change, summary }: { change: DiffChange; summary: Summary })
   )
 }
 
-function CoDeterioration({ summary, catalog }: { summary: Summary; catalog: Map<string, import('../lib/types').CatalogIndicator> }) {
-  const ch = summary.checks
+function CoDeterioration({ ch, catalog }: { ch: Summary['checks']; catalog: Map<string, import('../lib/types').CatalogIndicator> }) {
   const vol = ch.volatility
   const volObserved = Object.values(vol).some((v) => v.state === 'observed')
   const volUnavailable = Object.values(vol).every((v) => v.state === 'unavailable')

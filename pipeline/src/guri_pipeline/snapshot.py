@@ -395,10 +395,15 @@ def checks(ctx: BuildContext, cards: list[dict], prev_summary: dict | None, deci
     inputs = []
     for ind in ctx.catalog["indicators"]:
         if ind.get("required_for_alerts") and ctx.visible(ind) and ind["id"] in by_id:
-            st = by_id[ind["id"]].get("state", {})
+            card = by_id[ind["id"]]
+            st = card.get("state", {})
             if st.get("data_validity") == "restricted_link_only":
                 continue
-            inputs.append(status.InputState(ind["id"], st.get("data_validity", "fetch_failed"), st.get("schedule_state", "on_schedule")))
+            validity = st.get("data_validity", "fetch_failed")
+            # 원값이 유효해도 필수 비교 통계가 없으면 악화 미관측으로 판정할 수 없다.
+            if validity == "valid" and ind.get("alert_role") in roles and (card.get("velocity") or {}).get("zscore") is None:
+                validity = "insufficient_history"
+            inputs.append(status.InputState(ind["id"], validity, st.get("schedule_state", "on_schedule")))
 
     prev_valid = None
     if prev_summary:

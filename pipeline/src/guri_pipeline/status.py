@@ -148,7 +148,7 @@ def co_deterioration(domains: dict[str, dict | None]) -> dict:
         if d.get("data_validity") != "valid":
             out[name] = {"state": "unconfirmed", "label": "아직 확인되지 않음", "reason": d.get("data_validity"), "indicator_id": d["indicator_id"]}
             continue
-        if d.get("schedule_state") in ("pending_release", "overdue") and d.get("deteriorating") is not True:
+        if d.get("schedule_state") == "overdue" or (d.get("schedule_state") == "pending_release" and d.get("deteriorating") is not True):
             out[name] = {"state": "unconfirmed", "label": "아직 확인되지 않음", "reason": f"next_release_{d.get('schedule_state')}", "indicator_id": d["indicator_id"]}
             continue
         if d.get("deteriorating") is None:

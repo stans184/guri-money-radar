@@ -1,5 +1,40 @@
 // 3축 상태 (data_validity · schedule_state · client_sync_state) 표시 규칙
-import type { CatalogIndicator, ClientSyncState, DataValidity, RiskDirection, ScheduleState } from './types'
+import type { CatalogIndicator, ChecksJson, ClientSyncState, DataValidity, IndicatorCard, RiskDirection, ScheduleState, Summary } from './types'
+
+export type ReleaseLike = { pending_window_hours?: number; grace_hours?: number } | undefined
+
+export function scheduleOf(card: IndicatorCard, now: Date, release?: ReleaseLike): ScheduleState {
+  if (!card.next_expected_at) return card.state.schedule_state
+  const pending = release?.pending_window_hours ?? (card.frequency === 'daily' ? 3 : 24)
+  return recomputeSchedule(card.next_expected_at, now, pending, release?.grace_hours)
+}
+
+/** 스냅샷 생성 후 기기에서 유예 시간이 지난 경우에도 마지막 유효 판정을 유지한다. */
+export function checksAt(summary: Summary, catalog: Map<string, CatalogIndicator>, now: Date): ChecksJson {
+  const checks = summary.checks
+  const { alert, co_deterioration: co } = checks
+  const overdue = new Set(summary.indicators
+    .filter((c) => scheduleOf(c, now, catalog.get(c.id)?.release) === 'overdue')
+    .map((c) => c.id))
+  if (!overdue.size) return checks
+  const domains = { ...co.domains }
+  for (const [role, domain] of Object.entries(domains)) {
+    if (domain.indicator_id && overdue.has(domain.indicator_id) && (domain.state !== 'unconfirmed' || domain.reason === 'next_release_pending_release')) {
+      domains[role] = { ...domain, state: 'unconfirmed', label: '아직 확인되지 않음', reason: 'next_release_overdue' }
+    }
+  }
+  const result = { ...checks, co_deterioration: { ...co, domains } }
+  const expired = alert.inputs.filter((id) => overdue.has(id))
+  if (!expired.length) return result
+  const reasons = [...new Set([...alert.reasons, ...expired.map((id) => `${id}:overdue`)])]
+  result.alert = {
+    ...alert, status: 'held', reasons,
+    previous_valid: alert.status === 'held' ? alert.previous_valid : {
+      status: alert.status, decision_at: summary.decision_at, snapshot_id: summary.snapshot_id,
+    },
+  }
+  return result
+}
 
 /** 프론트엔드 자가 경고: Actions 예약 지연·누락 시에도 현재 시각과 next_expected_at 을 비교한다. */
 export function recomputeSchedule(

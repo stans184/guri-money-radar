@@ -93,6 +93,12 @@ describe('thinPoints', () => {
 })
 
 describe('buildIndicatorBrief', () => {
+  it('shows overdue when a device reopens an old snapshot after the release grace period', () => {
+    const card = { ...dataCard, next_expected_at: '2026-12-21T00:00:00Z' }
+    const text = buildIndicatorBrief({ ind: catalog.indicators[0], card, catalog, cards: [card], summary, focus: 'understand', now: new Date('2026-12-25T00:00:00Z') })
+    expect(text).toContain('갱신 누락')
+  })
+
   it('keeps local link-only observations out of the chart, comparisons and related indicators', () => {
     const common = { catalog, cards: [dataCard, localVix], summary, focus: 'understand' as const }
     const direct = buildIndicatorBrief({ ...common, ind: catalog.indicators[1], card: localVix, points: pts(2, '2026-01-01', () => 87.65) })

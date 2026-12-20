@@ -135,6 +135,7 @@ function DataView({ card, ind, summary, questionId }: { card: DataCard; ind: Cat
         period: p,
         points: visible,
         selectedDate: selectedVisible,
+        scheduleAt: summary === b.summary ? undefined : new Date(summary.decision_at),
         question,
         questions: questions.map((q) => q.text),
         appUrl: currentAppUrl(`/explore/${card.id}`),

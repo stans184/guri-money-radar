@@ -3,7 +3,7 @@
 // 로컬 빌드는 link_only 카드에도 값이 들어 있다. 복사·공유 직전에 공개 정책을 다시 확인한다.
 import { delta as deltaOf, PERIODS, type Point } from './compute'
 import { FREQUENCY_LABEL, formatDelta, formatKst, formatValue, MEASUREMENT_LABEL } from './format'
-import { DOMAIN_LABEL, reasonLabel, SCHEDULE_LABEL } from './status'
+import { checksAt, DOMAIN_LABEL, reasonLabel, scheduleOf, SCHEDULE_LABEL } from './status'
 import type { Catalog, CatalogIndicator, DataCard, IndicatorCard, PartialCard, RiskDirection, Summary } from './types'
 
 export type AiFocus = 'understand' | 'causes' | 'history'
@@ -235,6 +235,7 @@ export interface IndicatorBriefInput {
   period?: string
   points?: Point[]
   selectedDate?: string | null
+  scheduleAt?: Date
   question?: string | null
   questions?: string[]
   appUrl?: string
@@ -279,7 +280,7 @@ export function buildIndicatorBrief(x: IndicatorBriefInput): string {
     if (d.current_value === undefined) {
       sections.push({ heading: '자료 상태', lines: [`- 이번 수집에서 수치를 얻지 못했습니다 (${reasonLabel(d.state.reason) || d.state.data_validity}). 최신 값은 출처에서 직접 확인해 주세요: ${ind.source.url}`, `- 다음 예정: ${formatKst(d.next_expected_at)}`] })
     } else {
-      sections.push(latestSection(d))
+      sections.push(latestSection(d, scheduleOf(d, x.scheduleAt ?? x.now ?? new Date(), ind.release)))
       const chart = chartSection(d, x)
       if (chart) {
         sections.push(...chart.sections)
@@ -303,10 +304,10 @@ export function buildIndicatorBrief(x: IndicatorBriefInput): string {
   })
 }
 
-function latestSection(d: DataCard): Section {
+function latestSection(d: DataCard, schedule: DataCard['state']['schedule_state']): Section {
   const lines = [
     `- ${d.observation_date} 관측: ${formatValue(d.current_value, d.unit, d.value_decimals)}${d.available_at ? ` (이용 가능 시각 ${formatKst(d.available_at)})` : ''}`,
-    `- 자료 상태: ${d.state.data_validity === 'valid' ? '관측치 유효' : reasonLabel(d.state.reason) || d.state.data_validity} · ${SCHEDULE_LABEL[d.state.schedule_state]} · 다음 발표 예정 ${formatKst(d.next_expected_at)}`,
+    `- 자료 상태: ${d.state.data_validity === 'valid' ? '관측치 유효' : reasonLabel(d.state.reason) || d.state.data_validity} · ${SCHEDULE_LABEL[schedule]} · 다음 발표 예정 ${formatKst(d.next_expected_at)}`,
   ]
   for (const c of Object.values(d.comparisons ?? {})) {
     if (c.compare_date === null) continue
@@ -392,7 +393,7 @@ export function buildChangeBrief(x: { summary: Summary; catalog: Catalog; focus:
   }
   const others = diff.changes.filter((c) => c !== head && c.indicator_id !== head?.indicator_id)
   if (others.length) sections.push({ heading: `그 밖의 변화 ${others.length}건`, lines: others.map(changeLine) })
-  const co = summary.checks?.co_deterioration
+  const co = summary.checks && checksAt(summary, inds, x.now ?? new Date()).co_deterioration
   if (co) {
     const STATE: Record<string, string> = { deteriorating: '악화 관측', not_deteriorating: '악화 미관측', unconfirmed: '아직 확인되지 않음' }
     sections.push({
