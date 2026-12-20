@@ -21,7 +21,19 @@ export interface ChartSeries {
   dashed?: boolean
 }
 
-const PALETTE = ['#0369a1', '#c2410c', '#7c3aed', '#047857', '#b45309']
+const FALLBACK_PALETTE = ['#0066cc', '#c93400', '#5145cd', '#1e7b34', '#9a5b00']
+
+/** 첫 계열은 테마 강조색(라이트·다크 자동), 나머지는 대비를 맞춘 고정색 */
+function palette(): string[] {
+  return [cssVar('--color-accent', FALLBACK_PALETTE[0]), ...FALLBACK_PALETTE.slice(1)]
+}
+
+function withAlpha(hex: string, a: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return `rgba(0,102,204,${a})`
+  const n = parseInt(m[1], 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
 
 function cssVar(name: string, fallback: string): string {
   if (typeof window === 'undefined') return fallback
@@ -95,9 +107,10 @@ export default function LineChart({
   useEffect(() => {
     const c = chart.current
     if (!c || view !== 'chart') return
-    const ink = cssVar('--color-muted', '#526072')
-    const line = cssVar('--color-line', '#dbe2ea')
-    const accent = cssVar('--color-thought-line', '#d97706')
+    const ink = cssVar('--color-muted', '#6e6e73')
+    const line = cssVar('--color-line', '#d8d8dc')
+    const accent = cssVar('--color-thought-line', '#e08600')
+    const PALETTE = palette()
     const markLines = [
       ...(compareDates ?? []).filter(Boolean).map((d) => ({ xAxis: d as string, lineStyle: { color: ink, type: 'dashed' as const, width: 1 }, label: { show: false } })),
       ...(selected ? [{ xAxis: selected, lineStyle: { color: accent, width: 2, type: 'solid' as const }, label: { show: false } }] : []),
@@ -107,7 +120,7 @@ export default function LineChart({
         animation: false,
         grid: { left: 8, right: 12, top: 14, bottom: 8, containLabel: true },
         xAxis: { type: 'time', axisLine: { lineStyle: { color: line } }, axisLabel: { color: ink, hideOverlap: true, fontSize: 11 }, splitLine: { show: false } },
-        yAxis: { type: 'value', scale: true, axisLabel: { color: ink, fontSize: 11 }, splitLine: { lineStyle: { color: line } } },
+        yAxis: { type: 'value', scale: true, position: 'right', axisLabel: { color: ink, fontSize: 11 }, splitLine: { lineStyle: { color: line, type: 'dashed' as const, opacity: 0.7 } } },
         series: visible.map((s, i) => ({
           name: s.name,
           type: 'line',
@@ -115,6 +128,15 @@ export default function LineChart({
           symbolSize: 5,
           sampling: 'lttb',
           lineStyle: { width: 2, color: s.color ?? PALETTE[i % PALETTE.length], type: s.dashed ? 'dashed' : 'solid' },
+          areaStyle:
+            visible.length === 1
+              ? {
+                  color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: withAlpha(s.color ?? PALETTE[0], 0.22) },
+                    { offset: 1, color: withAlpha(s.color ?? PALETTE[0], 0) },
+                  ]),
+                }
+              : undefined,
           itemStyle: { color: s.color ?? PALETTE[i % PALETTE.length] },
           data: s.points.map((p) => [p.date, p.value]),
           markLine: i === 0 && markLines.length ? { symbol: 'none', silent: true, data: markLines } : undefined,
@@ -147,7 +169,7 @@ export default function LineChart({
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
           {visible.map((s, i) => (
             <span key={s.id} className="inline-flex items-center gap-1">
-              <span aria-hidden className="inline-block h-0.5 w-4" style={{ background: s.color ?? PALETTE[i % PALETTE.length], borderTop: s.dashed ? '2px dashed' : undefined }} />
+              <span aria-hidden className="inline-block h-0.5 w-4" style={{ background: s.color ?? palette()[i % FALLBACK_PALETTE.length], borderTop: s.dashed ? '2px dashed' : undefined }} />
               {s.name}
             </span>
           ))}
@@ -180,7 +202,7 @@ export default function LineChart({
       </div>
 
       {selected && (
-        <div className="rounded-xl border border-line bg-raised p-3 text-sm" aria-live="polite">
+        <div className="rounded-xl bg-raised p-3 text-sm" aria-live="polite">
           <div className="mb-1 font-semibold">
             선택일 <span className="num">{selected}</span>
           </div>
@@ -211,7 +233,7 @@ function DataTable({ series, selected, onSelect }: { series: ChartSeries[]; sele
   }, [series])
   const maps = useMemo(() => series.map((s) => new Map(s.points.map((p) => [p.date, p]))), [series])
   return (
-    <div className="max-h-[420px] overflow-auto rounded-xl border border-line">
+    <div className="max-h-[420px] overflow-auto rounded-xl bg-raised">
       {/* 좁은 화면: 넓은 표 대신 항목별 카드 (단위·부호·비교일 함께 표기) */}
       <ul className="divide-y divide-line">
         {allDates.slice(0, limit).map((d) => (

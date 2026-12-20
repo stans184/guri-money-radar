@@ -1,88 +1,178 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Link, useLocation } from 'react-router'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { NavLink, Link, useLocation, useNavigate } from 'react-router'
 import { applyPending, useApp } from '../lib/store'
 import { formatKst } from '../lib/format'
 import { useKeyboardInset } from '../lib/hooks'
-import { SyncBadge } from './Status'
+import { SYNC_LABEL } from '../lib/status'
+import type { ClientSyncState } from '../lib/types'
 import { Button, cx } from './ui'
+import { IconChevronLeft, IconExplore, IconGear, IconJournal, IconReview, IconToday } from './icons'
 
 const TABS = [
-  { to: '/', label: '오늘', icon: '◎', end: true },
-  { to: '/explore', label: '탐색', icon: '⌕', end: false },
-  { to: '/journal', label: '내 기록', icon: '✎', end: false },
-  { to: '/review', label: '복기', icon: '↺', end: false },
+  { to: '/', label: '오늘', Icon: IconToday, end: true },
+  { to: '/explore', label: '탐색', Icon: IconExplore, end: false },
+  { to: '/journal', label: '내 기록', Icon: IconJournal, end: false },
+  { to: '/review', label: '복기', Icon: IconReview, end: false },
 ]
+
+const ROOT_PATHS = new Set(['/', '/explore', '/journal', '/review'])
+
+/** 하위 화면의 '뒤로' 대상: 기록이 없으면(링크로 바로 연 경우) 상위 탭으로 */
+function parentOf(path: string): { to: string; label: string } {
+  if (path.startsWith('/explore/') || path === '/lab') return { to: '/explore', label: '탐색' }
+  if (path.startsWith('/journal/')) return { to: '/journal', label: '내 기록' }
+  if (path.startsWith('/review/')) return { to: '/review', label: '복기' }
+  return { to: '/', label: '뒤로' }
+}
+
+// 큰 제목이 화면 위로 사라지면 내비게이션 바 가운데에 작은 제목을 띄운다 (iOS 큰 제목 동작)
+const NavTitleContext = createContext<(t: string | null) => void>(() => undefined)
 
 export function AppShell({ children }: { children: ReactNode }) {
   useKeyboardInset()
   const app = useApp()
   const loc = useLocation()
+  const [compactTitle, setCompactTitle] = useState<string | null>(null)
+  const isRoot = ROOT_PATHS.has(loc.pathname)
   useEffect(() => {
     // 탭 이동 시 맨 위로 (스크롤 기준 카드 복원은 각 화면이 담당)
     if (!loc.hash) window.scrollTo({ top: 0 })
+    setCompactTitle(null)
   }, [loc.pathname, loc.hash])
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1200px] flex-col">
-      <header className="safe-top sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
-        <div className="flex items-start justify-between gap-2 px-4 py-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <Link to="/" className="flex items-center gap-2 font-extrabold no-underline">
-              <img src={`${import.meta.env.BASE_URL}icons/favicon.svg`} alt="" className="h-7 w-7" />
-              <span>구리 레이더</span>
-            </Link>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <SyncBadge state={app.syncState} />
-              {app.bundle && (
-                <span className="text-muted">
-                  기준 <span className="num font-semibold text-ink">{formatKst(app.bundle.summary.decision_at)}</span>
-                </span>
+    <NavTitleContext.Provider value={setCompactTitle}>
+      <div className="mx-auto flex min-h-dvh w-full max-w-[1200px] flex-col">
+        <header className={cx('safe-top material-bar sticky top-0 z-30', (compactTitle || app.pending || app.swUpdateReady) && 'hairline-b')}>
+          <div className="safe-x flex h-[var(--top-h)] items-center gap-1">
+            <div className="flex shrink-0 items-center">
+              {isRoot ? (
+                <Link to="/" className="tap -ml-1 flex items-center justify-center no-underline" aria-label="구리 레이더 처음 화면">
+                  <img src={`${import.meta.env.BASE_URL}icons/favicon.svg`} alt="" className="h-7 w-7 rounded-[7px]" />
+                </Link>
+              ) : (
+                <BackButton />
               )}
             </div>
+            <div className="min-w-0 flex-1 px-1 text-center" aria-hidden={!compactTitle}>
+              <span className={cx('block truncate text-[1.0625rem] font-semibold transition-opacity duration-200', compactTitle ? 'opacity-100' : 'opacity-0')}>{compactTitle ?? ''}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <StatusPill state={app.syncState} decisionAt={app.bundle?.summary.decision_at} />
+              <Link to="/settings" className="tap press-dim -mr-2 inline-flex items-center justify-center text-accent no-underline" aria-label="설정·백업">
+                <IconGear className="h-[23px] w-[23px]" />
+              </Link>
+            </div>
           </div>
-          <Link to="/settings" className="tap inline-flex shrink-0 items-center justify-center rounded-lg px-2 text-lg text-muted no-underline" aria-label="설정·백업">
-            ⚙
-          </Link>
-        </div>
-        {app.pending && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-accent-soft px-4 py-2 text-sm">
-            <span>새 공개 자료(기준 {formatKst(app.pending.summary.decision_at)})가 도착했습니다. 작성 중인 내용은 그대로 유지됩니다.</span>
-            <Button kind="primary" onClick={applyPending}>
-              최신 자료로 전환
-            </Button>
-          </div>
-        )}
-        {app.swUpdateReady && <UpdateBanner />}
-      </header>
+          {app.pending && (
+            <div className="hairline-t flex flex-wrap items-center justify-between gap-2 bg-accent-soft/80 px-4 py-2 text-sm">
+              <span>새 공개 자료(기준 {formatKst(app.pending.summary.decision_at)})가 도착했습니다. 작성 중인 내용은 그대로 유지됩니다.</span>
+              <Button kind="primary" onClick={applyPending}>
+                최신 자료로 전환
+              </Button>
+            </div>
+          )}
+          {app.swUpdateReady && <UpdateBanner />}
+        </header>
 
-      <main className="page-pad flex-1 px-4 pt-4">{children}</main>
+        <main className="page-pad safe-x flex-1 pt-1">{children}</main>
 
-      <nav aria-label="주요 메뉴" className="hide-on-keyboard safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur">
-        <ul className="mx-auto grid max-w-[720px] grid-cols-4">
-          {TABS.map((t) => (
-            <li key={t.to}>
-              <NavLink
-                to={t.to}
-                end={t.end}
-                className={({ isActive }) => cx('tap flex h-[var(--nav-h)] flex-col items-center justify-center gap-0.5 text-xs font-semibold no-underline', isActive ? 'text-accent' : 'text-muted')}
-              >
-                <span aria-hidden className="text-lg leading-none">
-                  {t.icon}
-                </span>
-                {t.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </div>
+        <nav aria-label="주요 메뉴" className="hide-on-keyboard safe-bottom material-bar hairline-t fixed inset-x-0 bottom-0 z-40">
+          <ul className="mx-auto grid max-w-[720px] grid-cols-4">
+            {TABS.map(({ to, label, Icon, end }) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  end={end}
+                  className={({ isActive }) => cx('tap press-dim flex min-h-[var(--nav-h)] flex-col items-center justify-center gap-[2px] pb-0.5 pt-1.5 text-[0.6875rem] font-medium no-underline', isActive ? 'text-accent' : 'text-muted')}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon filled={isActive} className="h-[25px] w-[25px]" />
+                      <span className="leading-tight">{label}</span>
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </NavTitleContext.Provider>
   )
+}
+
+function BackButton() {
+  const nav = useNavigate()
+  const loc = useLocation()
+  const parent = parentOf(loc.pathname)
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+        if (idx > 0) nav(-1)
+        else nav(parent.to, { replace: true })
+      }}
+      className="tap press-dim -ml-2.5 flex items-center pr-1 text-[1.0625rem] text-accent"
+      aria-label={parent.label === '뒤로' ? '이전 화면으로 돌아가기' : `${parent.label}(으)로 돌아가기`}
+    >
+      <IconChevronLeft className="h-[22px] w-[22px] shrink-0" />
+      <span className="max-w-[6.5rem] truncate">{parent.label}</span>
+    </button>
+  )
+}
+
+const DOT: Record<ClientSyncState, string> = {
+  online_fresh: 'bg-ok',
+  offline_cached: 'bg-warn',
+  refresh_failed: 'bg-warn',
+  no_cache: 'bg-danger',
+}
+
+const SHORT_SYNC: Record<ClientSyncState, string> = {
+  online_fresh: '',
+  offline_cached: '오프라인',
+  refresh_failed: '갱신 실패',
+  no_cache: '자료 없음',
+}
+
+/** 기준 시각 + 연결 상태 (색 점과 문구를 함께 표시) */
+function StatusPill({ state, decisionAt }: { state: ClientSyncState | 'loading'; decisionAt?: string }) {
+  if (state === 'loading') return <span className="px-2 text-xs text-muted">불러오는 중</span>
+  const short = decisionAt ? formatShortKst(decisionAt) : null
+  const label = SHORT_SYNC[state]
+  return (
+    <span
+      role="status"
+      className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-full bg-fill px-2.5 py-1 text-xs font-semibold"
+      aria-label={`${SYNC_LABEL[state]}, 기준 시각 ${formatKst(decisionAt)}`}
+    >
+      <span aria-hidden className={cx('h-2 w-2 shrink-0 rounded-full', DOT[state])} />
+      <span className="truncate" aria-hidden>
+        {label && <span className={state === 'no_cache' ? 'text-danger' : 'text-warn'}>{label}</span>}
+        {label && short && ' · '}
+        {short ? (
+          <>
+            기준 <span className="num">{short}</span>
+          </>
+        ) : null}
+      </span>
+    </span>
+  )
+}
+
+/** 12.20 11:00 형식 (KST) */
+function formatShortKst(iso: string): string {
+  const full = formatKst(iso) // 2026-12-20 11:00 KST
+  const m = /^\d{4}-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(full)
+  return m ? `${Number(m[1])}.${Number(m[2])} ${m[3]}` : full
 }
 
 function UpdateBanner() {
   const [busy, setBusy] = useState(false)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-warn-soft px-4 py-2 text-sm">
+    <div className="hairline-t flex flex-wrap items-center justify-between gap-2 bg-warn-soft/80 px-4 py-2 text-sm">
       <span>앱 새 버전이 준비됐습니다. 적용해도 이 기기의 기록은 지워지지 않습니다.</span>
       <Button
         kind="primary"
@@ -105,17 +195,38 @@ export function TwoPane({ left, right }: { left: ReactNode; right: ReactNode }) 
     <div className="@container">
       <div className="grid grid-cols-1 gap-4 @min-[720px]:grid-cols-2 @min-[720px]:items-start">
         <div className="flex min-w-0 flex-col gap-4">{left}</div>
-        <div className="flex min-w-0 flex-col gap-4 @min-[720px]:sticky @min-[720px]:top-20">{right}</div>
+        <div className="flex min-w-0 flex-col gap-4 @min-[720px]:sticky @min-[720px]:top-[calc(var(--top-h)+env(safe-area-inset-top)+12px)]">{right}</div>
       </div>
     </div>
   )
 }
 
-export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+/** 큰 제목. 화면 위로 스크롤되면 내비게이션 바의 작은 제목으로 이어진다. */
+export function PageTitle({ children, sub, eyebrow, navTitle }: { children: ReactNode; sub?: ReactNode; eyebrow?: ReactNode; navTitle?: string }) {
+  const setCompact = useContext(NavTitleContext)
+  const ref = useRef<HTMLHeadingElement>(null)
+  const loc = useLocation()
+  const isRoot = ROOT_PATHS.has(loc.pathname)
+  const text = navTitle ?? (typeof children === 'string' ? children : '')
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    // 내비게이션 바(약 44px + 안전 영역) 아래로 제목이 완전히 사라지면 작은 제목 표시
+    const top = Math.round(document.querySelector('header')?.getBoundingClientRect().height ?? 56)
+    const io = new IntersectionObserver(([e]) => setCompact(e.isIntersecting ? null : text), { rootMargin: `-${top}px 0px 0px 0px`, threshold: 0 })
+    io.observe(el)
+    return () => {
+      io.disconnect()
+      setCompact(null)
+    }
+  }, [text, setCompact])
   return (
-    <div className="mb-4">
-      <h1 className="text-xl font-extrabold leading-snug">{children}</h1>
-      {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+    <div className="mb-4 pt-1">
+      {eyebrow && <div className="mb-0.5 text-[0.8125rem] font-semibold text-muted">{eyebrow}</div>}
+      <h1 ref={ref} className={cx('font-bold leading-tight', isRoot ? 'text-[2.125rem]' : 'text-[1.625rem]')}>
+        {children}
+      </h1>
+      {sub && <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-muted">{sub}</p>}
     </div>
   )
 }
@@ -125,7 +236,7 @@ export function DataGate({ children }: { children: ReactNode }) {
   if (app.bundle) return <>{children}</>
   if (app.syncState === 'loading') return <div className="p-8 text-center text-muted">공개 자료를 확인하는 중…</div>
   return (
-    <div className="rounded-2xl border border-danger/40 bg-danger-soft p-5 text-sm">
+    <div className="mt-4 rounded-[var(--radius-card)] border border-danger/30 bg-danger-soft p-5 text-sm">
       <div className="mb-1 font-bold text-danger">자료 없음</div>
       <p>이 기기에서 아직 공개 자료를 한 번도 정상적으로 불러오지 못했습니다. 인터넷에 연결된 상태에서 다시 열어 주세요.</p>
       <p className="mt-2 text-muted">이 기기에 저장된 내 기록은 ‘내 기록’ 탭에서 계속 볼 수 있습니다.</p>

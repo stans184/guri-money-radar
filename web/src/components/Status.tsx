@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { CardState, ClientSyncState, IndicatorCard, SourceLinkCard } from '../lib/types'
 import { reasonLabel, recomputeSchedule, SCHEDULE_LABEL, SYNC_LABEL, VALIDITY_LABEL } from '../lib/status'
-import { DIRECTION_LABEL, direction, formatDelta, formatKst, formatValue } from '../lib/format'
+import { DIRECTION_LABEL, direction, formatDelta, formatKst, formatNumber, formatValue } from '../lib/format'
 import { Badge, cx, ExternalLink } from './ui'
 
 export function SyncBadge({ state }: { state: ClientSyncState | 'loading' }) {
@@ -50,7 +50,7 @@ export function validityLabel(card: IndicatorCard): string {
 /** 출처 링크 카드 — 수치 누락(오류) 카드와 시각적으로 명확히 구별 (점선 테두리, 파란 계열) */
 export function SourceLinkCardView({ card }: { card: SourceLinkCard }) {
   return (
-    <div className="rounded-2xl border-2 border-dashed border-accent/40 bg-link-soft p-4">
+    <div className="rounded-[var(--radius-card)] border-2 border-dashed border-accent/40 bg-link-soft p-4">
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <Badge tone="link">출처 링크 카드</Badge>
         <span className="text-xs text-muted">공개본은 권리 제한으로 수치를 싣지 않습니다 — 오류가 아닙니다</span>
@@ -75,7 +75,7 @@ export function SourceLinkCardView({ card }: { card: SourceLinkCard }) {
 /** 수치 누락·갱신 실패 오류 카드 (실선, 붉은 계열) */
 export function ErrorCardView({ name, state, children }: { name: string; state: CardState; children?: ReactNode }) {
   return (
-    <div className="rounded-2xl border-2 border-danger/40 bg-danger-soft p-4">
+    <div className="rounded-[var(--radius-card)] border-2 border-danger/40 bg-danger-soft p-4">
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <Badge tone="danger">수치 없음</Badge>
         <span className="text-xs text-danger">{state.reason === 'manual_entry_missing' ? '수동 입력 대기' : VALIDITY_LABEL[state.data_validity]}</span>
@@ -99,8 +99,42 @@ export function DeltaText({ delta, diffUnit, className, decimals }: { delta: num
   )
 }
 
+/** 주식 앱처럼 채운 알약 모양의 변화 표시 (색 + ▲▼ + 증가·감소 문구를 함께) */
+export function DeltaPill({ delta, diffUnit, className, decimals }: { delta: number | null | undefined; diffUnit: string; className?: string; decimals?: number }) {
+  const dir = direction(delta)
+  const tone = dir === 'up' ? 'bg-up-fill text-white' : dir === 'down' ? 'bg-down-fill text-white' : 'bg-fill text-muted'
+  const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : dir === 'flat' ? '＝' : '?'
+  return (
+    <span className={cx('num inline-flex items-center gap-1 rounded-[7px] px-2 py-[3px] text-[0.8125rem] font-semibold leading-tight', tone, className)}>
+      <span aria-hidden>{arrow}</span>
+      {DIRECTION_LABEL[dir]} {dir !== 'unknown' && formatDelta(delta, diffUnit, decimals)}
+    </span>
+  )
+}
+
 export function ValueText({ value, unit, decimals, className }: { value: number | null | undefined; unit: string; decimals?: number; className?: string }) {
   return <span className={cx('num font-bold', className)}>{formatValue(value, unit, decimals)}</span>
+}
+
+/** 큰 숫자: 숫자는 한 덩어리로, 단위는 작게 붙이되 좁은 화면에선 다음 줄로 (단위·부호는 항상 보존) */
+export function BigValue({ value, unit, decimals, className }: { value: number | null | undefined; unit: string; decimals?: number; className?: string }) {
+  if (value === null || value === undefined) return <span className={cx('num font-bold', className)}>—</span>
+  const n = formatNumber(value, decimals ?? 2)
+  const tight = unit === '%' || unit === '%p'
+  return (
+    <span className={cx('font-bold leading-tight tracking-tight', className)}>
+      <span className="num">
+        {n}
+        {tight ? unit : ''}
+      </span>
+      {!tight && (
+        <>
+          {' '}
+          <span className="whitespace-nowrap text-[0.6em] font-semibold">{unit}</span>
+        </>
+      )}
+    </span>
+  )
 }
 
 export function Sparkline({ points, className }: { points: [string, number][]; className?: string }) {
@@ -113,7 +147,7 @@ export function Sparkline({ points, className }: { points: [string, number][]; c
   const span = max - min || 1
   const d = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${((i / (points.length - 1)) * w).toFixed(1)},${(h - ((p[1] - min) / span) * h).toFixed(1)}`).join(' ')
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className={cx('h-8 w-28 overflow-visible', className)} aria-hidden>
+    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={cx('overflow-visible', /\bw-/.test(className ?? '') ? '' : 'h-8 w-28', className)} aria-hidden>
       <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
     </svg>
   )
