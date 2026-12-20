@@ -34,7 +34,16 @@ export class DataError extends Error {
 }
 
 const memSeries = new Map<string, SeriesFile>()
-const hasCacheApi = () => typeof caches !== 'undefined'
+
+// 비공개 모드·저장 공간 부족에서도 검증이 끝난 온라인 자료는 열 수 있어야 한다.
+async function withCache<T>(work: (cache: Cache) => Promise<T>): Promise<T | null> {
+  try {
+    if (typeof caches === 'undefined') return null
+    return await work(await caches.open(DATA_CACHE))
+  } catch {
+    return null
+  }
+}
 
 export function versioned(rel: string, snapshotId: string): string {
   return `${DATA_BASE}${rel}?v=${encodeURIComponent(snapshotId)}`
@@ -62,8 +71,27 @@ function validateLatest(l: Latest): void {
   }
 }
 
-function validateSummary(s: Summary, sid: string): void {
-  if (!s || s.snapshot_id !== sid || !Array.isArray(s.indicators)) throw new DataError('summary_snapshot_mismatch')
+function validSummary(s: Summary, sid: string): boolean {
+  return !!s && s.snapshot_id === sid && Number.isFinite(Date.parse(s.decision_at)) && Array.isArray(s.indicators) && Array.isArray(s.series_ids)
+}
+
+function validateBundle(latest: Latest, summary: Summary, catalog: Catalog, cases: LearningCases): void {
+  if (!validSummary(summary, latest.snapshot_id) || summary.decision_at !== latest.decision_at ||
+      summary.series_ids.length !== latest.series_ids.length || summary.series_ids.some((id) => !latest.series_ids.includes(id))) {
+    throw new DataError('summary_snapshot_mismatch')
+  }
+  if (!Array.isArray(catalog.indicators) || !Array.isArray(cases.cases) || !Array.isArray(cases.indicator_questions)) {
+    throw new DataError('invalid_reference')
+  }
+}
+
+function validSeries(file: SeriesFile, id: string, sid: string, at: string, allowNewer = false): boolean {
+  if (!file || file.indicator_id !== id || !file.snapshot_id || !Array.isArray(file.rows) || !file.rows.length) return false
+  const cutoff = Date.parse(file.decision_at)
+  if (!Number.isFinite(cutoff)) return false
+  if (file.snapshot_id === sid ? cutoff !== Date.parse(at) : !(allowNewer && cutoff > Date.parse(at))) return false
+  return file.rows.every((row) => Array.isArray(row) && /^\d{4}-\d{2}-\d{2}$/.test(row[0]) &&
+    Number.isFinite(row[1]) && Date.parse(row[2]) <= cutoff && (row[3] === 0 || row[3] === 1))
 }
 
 async function cachePut(cache: Cache, url: string, body: string): Promise<void> {
@@ -71,15 +99,10 @@ async function cachePut(cache: Cache, url: string, body: string): Promise<void> 
 }
 
 async function cacheGet<T>(url: string): Promise<T | null> {
-  if (!hasCacheApi()) return null
-  const cache = await caches.open(DATA_CACHE)
-  const hit = await cache.match(url)
-  if (!hit) return null
-  try {
-    return (await hit.json()) as T
-  } catch {
-    return null
-  }
+  return withCache(async (cache) => {
+    const hit = await cache.match(url)
+    return hit ? (await hit.json()) as T : null
+  })
 }
 
 /** 네트워크에서 최신 스냅샷을 받아 요약·카탈로그·질문·필수 상세를 모두 검증한 뒤에만 캐시 포인터를 교체 */
@@ -97,15 +120,13 @@ export async function loadFromNetwork(): Promise<DataBundle> {
     fetchJson<Catalog>(urls.catalog),
     fetchJson<LearningCases>(urls.cases),
   ])
-  validateSummary(s.data, sid)
-  if (!Array.isArray(c.data.indicators) || !Array.isArray(k.data.cases)) throw new DataError('invalid_reference')
+  validateBundle(latest, s.data, c.data, k.data)
   const essentials = ESSENTIAL_SERIES.filter((id) => latest.series_ids.includes(id))
   const series = await Promise.all(essentials.map((id) => fetchJson<SeriesFile>(versioned(`series/${id}.json`, sid))))
-  for (const x of series) if (x.data.snapshot_id !== sid) throw new DataError('series_snapshot_mismatch')
+  if (series.some((x, i) => !validSeries(x.data, essentials[i], sid, latest.decision_at))) throw new DataError('series_snapshot_mismatch')
 
   // ---- 모두 검증됨: 캐시에 쓰고 마지막에 포인터 교체 ----
-  if (hasCacheApi()) {
-    const cache = await caches.open(DATA_CACHE)
+  await withCache(async (cache) => {
     await cachePut(cache, urls.summary, s.body)
     await cachePut(cache, urls.catalog, c.body)
     await cachePut(cache, urls.cases, k.body)
@@ -113,7 +134,8 @@ export async function loadFromNetwork(): Promise<DataBundle> {
     const pointer: Pointer = { snapshot_id: sid, decision_at: latest.decision_at, latest, urls, saved_at: new Date().toISOString() }
     await cachePut(cache, POINTER_URL, JSON.stringify(pointer))
     await pruneCache(cache, sid)
-  }
+  })
+  for (const key of memSeries.keys()) if (!key.startsWith(`${sid}:`)) memSeries.delete(key)
   series.forEach((x, i) => memSeries.set(`${sid}:${essentials[i]}`, x.data))
   return { latest, summary: s.data, catalog: c.data, cases: k.data, syncState: 'online_fresh', validatedAt: new Date().toISOString() }
 }
@@ -140,6 +162,8 @@ export async function loadFromCache(): Promise<Omit<DataBundle, 'syncState'> | n
     cacheGet<LearningCases>(pointer.urls.cases),
   ])
   if (!summary || !catalog || !cases || summary.snapshot_id !== pointer.snapshot_id) return null
+  validateLatest(pointer.latest)
+  validateBundle(pointer.latest, summary, catalog, cases)
   return { latest: pointer.latest, summary, catalog, cases, validatedAt: pointer.saved_at }
 }
 
@@ -168,20 +192,14 @@ export async function getSeries(id: string, snapshotId: string, decisionAt: stri
   if (mem) return mem
   const url = versioned(`series/${id}.json`, snapshotId)
   const cached = await cacheGet<SeriesFile>(url)
-  if (cached) {
+  if (cached && validSeries(cached, id, snapshotId, decisionAt, true)) {
     memSeries.set(key, cached)
     return cached
   }
   const { data, body } = await fetchJson<SeriesFile>(url)
-  if (data.indicator_id !== id) throw new DataError('series_id_mismatch')
-  if (data.snapshot_id !== snapshotId && new Date(data.decision_at).getTime() < new Date(decisionAt).getTime()) {
-    throw new DataError('series_older_than_snapshot')
-  }
+  if (!validSeries(data, id, snapshotId, decisionAt, true)) throw new DataError('series_snapshot_mismatch')
   memSeries.set(key, data)
-  if (hasCacheApi()) {
-    const cache = await caches.open(DATA_CACHE)
-    await cachePut(cache, url, body)
-  }
+  await withCache((cache) => cachePut(cache, url, body))
   return data
 }
 
@@ -195,16 +213,13 @@ export async function getSnapshotSummary(snapshotId: string, current: DataBundle
   if (snapshotId === current.summary.snapshot_id) return current.summary
   const url = versioned(`snapshots/${snapshotId}/summary.json`, snapshotId)
   const cached = await cacheGet<Summary>(url)
-  if (cached) return cached
+  if (cached && validSummary(cached, snapshotId)) return cached
   try {
     const index = await fetchSnapshotIndex()
     if (!index.snapshots.some((s) => s.snapshot_id === snapshotId)) return null
     const { data, body } = await fetchJson<Summary>(url)
-    if (data.snapshot_id !== snapshotId) return null
-    if (hasCacheApi()) {
-      const cache = await caches.open(DATA_CACHE)
-      await cachePut(cache, url, body)
-    }
+    if (!validSummary(data, snapshotId)) return null
+    await withCache((cache) => cachePut(cache, url, body))
     return data
   } catch {
     return null
@@ -218,7 +233,7 @@ export async function getCrisisWindows(snapshotId: string): Promise<CrisisWindow
   const cached = await cacheGet<CrisisWindows>(url)
   if (cached) return (crisisCache = cached)
   const { data, body } = await fetchJson<CrisisWindows>(url)
-  if (hasCacheApi()) await cachePut(await caches.open(DATA_CACHE), url, body)
+  await withCache((cache) => cachePut(cache, url, body))
   return (crisisCache = data)
 }
 

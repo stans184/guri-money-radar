@@ -50,12 +50,11 @@ export function refresh(): Promise<void> {
     const checked = new Date().toISOString()
     if ('latest' in r) {
       const current = state.bundle
-      const isNew = !current || current.summary.snapshot_id !== r.summary.snapshot_id
-      if (isNew || !current) {
-        set({ bundle: r, syncState: r.syncState, error: r.error ?? null, lastCheckedAt: checked })
-      } else {
-        set({ syncState: r.syncState, error: r.error ?? null, lastCheckedAt: checked, bundle: { ...current, syncState: r.syncState } })
-      }
+      // 캐시 쓰기에 실패한 뒤 연결이 끊겨도 화면에서 보던 더 최신 자료를 유지한다.
+      const bundle = current && r.syncState !== 'online_fresh' && Date.parse(current.summary.decision_at) > Date.parse(r.summary.decision_at)
+        ? { ...current, syncState: r.syncState, error: r.error }
+        : r
+      set({ bundle, syncState: r.syncState, error: r.error ?? null, lastCheckedAt: checked })
     } else {
       const offline = typeof navigator !== 'undefined' && navigator.onLine === false
       if (state.bundle) {
