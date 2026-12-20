@@ -2,7 +2,7 @@
 
 > 진짜 데이터를 바탕으로 해석하는 힘을 길러서 시장의 현상을 이해한다.
 
-실데이터 기반 **시장 해석 학습 모바일 웹앱(PWA)** 입니다. 기획·기술 명세는 [SPECSHEET.md](SPECSHEET.md) (v2.0) 를 따릅니다.
+실데이터 기반 **시장 해석 학습 모바일 웹앱(PWA)** 입니다. 기획·기술 명세는 [SPECSHEET.md](SPECSHEET.md) (v2.1) 를 따릅니다.
 
 > **방향 변경 (2026-12):** 개인 기록(일지·가설·복기·자기 점검·백업)을 저장하지 않습니다. 대신 지표·사례 화면의 **‘AI로 더 알아보기’** 가 지금 보는 차트의 기간·수치·배경을 글로 복사해, 각자 쓰는 AI 앱(ChatGPT·Claude·Gemini 등)에 붙여 넣어 이어서 분석하게 합니다. 서버에 LLM API 를 붙이지 않습니다. SPECSHEET 의 기록·백업 관련 요구사항은 이 결정으로 대체됩니다.
 
@@ -45,10 +45,11 @@
 # 파이프라인 테스트 (AC-01~10 로직, Phase 2·3 모듈)
 cd pipeline && uv sync && uv run pytest -q
 
-# 가상 자료로 웹 미리보기
-cd web && npm ci && npm run data:fixture && npm run dev   # http://localhost:5173/guri-money-radar/
+# 가상 자료로 웹 미리보기 (저장소 루트에서 시작)
+uv run --project pipeline python -m guri_pipeline.dev_data --out web/public/data
+cd web && npm ci && npm run dev   # http://localhost:5173/guri-money-radar/
 
-# 웹 테스트·빌드
+# 웹 테스트·빌드 (저장소 루트에서 시작)
 cd web && npm test && npm run build
 ```
 
@@ -70,10 +71,11 @@ cd ../web && npm run data:local && npm run dev
 ## 권리 확인이 필요한 항목
 
 - 비트코인 가격(FRED `CBBTCUSD`, Coinbase)은 시리즈 주석에 ‘Coinbase 사전 서면 허가 없는 복제 금지’가 있어 공개 앱은 출처 링크만 보여 줍니다. 공개 앱의 비트코인 흐름은 미 연방정부 저작물인 CFTC 투자자별 포지션 보고서(CME 비트코인 선물: 레버리지 펀드·자산운용사 순포지션, 미결제약정)로 봅니다.
-- 관세청 품목별 수출입실적(HS 8542/854232)은 이용허락 범위 확인 전이라 `link_only` 로 두었습니다. 확인 후 카탈로그의 `publication_policy` 를 `public_series` 로 바꾸면 공개 빌드에 포함됩니다.
+- 관세청 품목별 수출입실적(HS 8542/854232)은 이용허락 범위 확인 전이라 `link_only` 로 두었습니다. 공개 전환에는 카탈로그의 `publication_policy`와 원값·파생값·차트 허용 범위(`publication_scope`) 확인, `fetch.local_only` 해제, 공개 수집 경로와 CI 키 설정이 모두 필요합니다.
 - FRED `Copyrighted: Citation Required` 시리즈(T10YIE·NFCI·RRPONTSYD)는 출처 표기와 함께 공개합니다.
 
 ## 검증 기록
 
+- [v2.1 코드 리뷰와 미검증 항목](docs/CODE_REVIEW.md)
 - 인수 기준 매핑과 자동 테스트: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)
 - 실기기 검증 기록(AC-14·15·18·20): [docs/DEVICE_TEST_LOG.md](docs/DEVICE_TEST_LOG.md)
