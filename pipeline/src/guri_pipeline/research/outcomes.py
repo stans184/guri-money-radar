@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bisect
+import math
 import statistics
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -21,8 +22,15 @@ class PriceSeries:
     def __post_init__(self) -> None:
         if len(self.dates) != len(self.closes):
             raise ValueError("dates/closes length mismatch")
+        if any(not math.isfinite(c) or c <= 0 for c in self.closes):
+            raise ValueError("closes must be finite and positive")
         if any(b <= a for a, b in zip(self.dates, self.dates[1:])):
             raise ValueError("dates must be strictly increasing")
+
+
+def at_or_below(value: float, threshold: float) -> bool:
+    """100 → 90처럼 정확히 경계에 도달한 수익률에서 나눗셈의 부동소수점 오차를 허용한다."""
+    return value <= threshold or math.isclose(value, threshold, rel_tol=0, abs_tol=1e-12)
 
 
 def next_tradable_index(prices: PriceSeries, available_at: datetime) -> int | None:

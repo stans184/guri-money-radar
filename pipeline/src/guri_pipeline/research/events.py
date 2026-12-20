@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Sequence
 
-from .outcomes import PriceSeries
+from .outcomes import PriceSeries, at_or_below
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ def drawdown_events(prices: PriceSeries, threshold: float = -0.10) -> list[Drawd
             peak_i = i
             i += 1
             continue
-        if c[i] / c[peak_i] - 1 <= threshold:
+        if at_or_below(c[i] / c[peak_i] - 1, threshold):
             reached = i
             trough = i
             j = i
@@ -82,13 +82,16 @@ def evaluate(prices: PriceSeries, flags: Sequence[bool], threshold: float = -0.1
     dds = drawdown_events(prices, threshold)
     captured = []
     used: set[int] = set()
-    for d in dds:
-        lead = [k for k, e in enumerate(eps) if d.peak - lookback <= e.start <= d.peak]
+    for i, d in enumerate(dds):
+        # 직전 하락 중 시작한 경보를 다음 사건의 선행 경보로 재사용하지 않는다.
+        recovered = dds[i - 1].recovered if i else None
+        earliest = max(d.peak - lookback, recovered or 0)
+        lead = [k for k, e in enumerate(eps) if earliest <= e.start <= d.peak]
         if lead:
             k = lead[0]
             used.add(k)
             captured.append({"peak": d.peak, "first_alert": eps[k].start, "days_to_threshold": d.reached - eps[k].start})
-    late = [k for k, e in enumerate(eps) if k not in used and any(d.peak < e.start <= (d.recovered if d.recovered is not None else len(prices.closes)) for d in dds)]
+    late = [k for k, e in enumerate(eps) if k not in used and any(d.peak < e.start < (d.recovered if d.recovered is not None else len(prices.closes)) for d in dds)]
     false_alarms = [k for k in range(len(eps)) if k not in used and k not in late]
     years = max(len(prices.closes) / 252, 1e-9)
     on_days = sum(1 for f in flags if f)

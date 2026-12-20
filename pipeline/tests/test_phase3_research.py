@@ -1,11 +1,12 @@
 """Phase 3 연구 모듈: 방향성·위험 지표, 사건 단위 평가, Purging(AC-10), 공시 추출."""
 
+import json
 from datetime import date, datetime, timedelta
 
 import pytest
 
 from guri_pipeline.filings import dart, sec
-from guri_pipeline.research import baselines, events, outcomes, split
+from guri_pipeline.research import baselines, cli, events, outcomes, split
 from guri_pipeline.timeutil import KST
 
 
@@ -36,6 +37,63 @@ def test_min_close_le_minus_10pct_within_63_days():
     closes = [100] + [99] * 30 + [89] + [95] * 40
     p = series(closes)
     assert outcomes.min_close_return(p, 0, 63) == pytest.approx(-0.11)
+
+
+def test_drawdown_includes_exact_threshold_and_does_not_reuse_late_signals():
+    p = series([100, 90, 105, 93])
+    result = events.evaluate(p, [True, True, False, False])
+    assert result["drawdowns"] == 2
+    assert result["captured"] == 1  # 첫 사건 이전에 시작한 경보를 두 번째 사건에 중복 연결하지 않음
+    late = events.evaluate(p, [False, True, False, False])
+    assert late["captured"] == 0
+    assert late["late_alerts_not_counted"] == 1
+    assert events.drawdown_events(series([100, 90.001])) == []
+
+
+def test_cli_counts_exact_losses_and_averages_the_middle_two_drawdowns(tmp_path):
+    # 두 신호의 63거래일 손실은 각각 -10%, -20%. 중앙값은 -15%.
+    p = series([100, 100] + [90] * 63 + [100] + [80] * 63)
+    prices, signals = tmp_path / "prices.csv", tmp_path / "signals.csv"
+    prices.write_text("date,close\n" + "".join(f"{d},{v}\n" for d, v in zip(p.dates, p.closes)))
+    signals.write_text("available_at\n" + "".join(f"{p.dates[i]}T00:00:00+09:00\n" for i in (0, 64)))
+    out = tmp_path / "local_state" / "report.json"
+    args = ["--prices", str(prices), "--signals", str(signals), "--out", str(out)]
+    assert cli.main(args) == 0
+    report = json.loads(out.read_text())
+    assert report["risk"]["min_close_le_-10pct_share"] == 1
+    assert report["risk"]["mdd_median"] == pytest.approx(-0.15)
+    assert cli.main(args + ["--threshold", "-0.15"]) == 0
+    risk = json.loads(out.read_text())["risk"]
+    assert risk["min_close_le_-10pct_share"] == 1
+    assert risk["threshold"] == -0.15
+    assert risk["min_close_le_threshold_share"] == 0.5
+
+
+def test_pre_registration_compares_instants_across_time_zones():
+    records = [split.ConditionRecord("a", {}, "2099-01-01T23:30:00Z", True)]
+    assert split.tag_conditions(records, "2099-01-02T08:00:00+09:00")[0]["tag"] == "post_hoc"
+
+
+def test_cli_compares_events_after_sma_warmup_from_next_trading_day(tmp_path):
+    # 200번째 종가로 첫 이탈 확정, 이후 3일 중 첫날만 경보. 초기 급락은 공통 기간 밖.
+    p = series([100, 70] + [100] * 197 + [90, 101, 102, 103])
+    prices, signals = tmp_path / "prices.csv", tmp_path / "signals.csv"
+    prices.write_text("date,close\n" + "".join(f"{d},{v}\n" for d, v in zip(p.dates, p.closes)))
+    signals.write_text(f"available_at\n{p.dates[199]}T12:00:00+09:00\n")
+    out = tmp_path / "local_state" / "report.json"
+    assert cli.main(["--prices", str(prices), "--signals", str(signals), "--out", str(out)]) == 0
+    report = json.loads(out.read_text())["events"]
+    assert report["common_period"]["start"] == p.dates[200].isoformat()
+    assert report["common_period"]["trading_days"] == 3
+    for key in ("signal", "sma200_only"):
+        assert report[key]["drawdowns"] == 0
+        assert report[key]["alert_on_ratio"] == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize("invalid", [0, -1, float("inf"), float("nan")])
+def test_research_prices_must_be_finite_and_positive(invalid):
+    with pytest.raises(ValueError):
+        series([100, invalid])
 
 
 def test_alert_merge_and_event_evaluation_excludes_late_alerts():

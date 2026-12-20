@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..timeutil import parse_dt
+
 
 @dataclass(frozen=True)
 class Fold:
@@ -51,6 +53,6 @@ class ConditionRecord:
 def tag_conditions(records: list[ConditionRecord], first_result_seen_at: str | None) -> list[dict]:
     out = []
     for r in records:
-        post_hoc = first_result_seen_at is not None and r.registered_at > first_result_seen_at
+        post_hoc = first_result_seen_at is not None and parse_dt(r.registered_at) > parse_dt(first_result_seen_at)
         out.append({**r.__dict__, "tag": "post_hoc" if (post_hoc or not r.pre_registered) else "pre_registered"})
     return out
