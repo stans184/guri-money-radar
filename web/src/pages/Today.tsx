@@ -11,7 +11,7 @@ import { AskAISheet, currentAppUrl, type BriefBuilder } from '../components/AskA
 import { useApp } from '../lib/store'
 import { buildChangeBrief } from '../lib/aiBrief'
 import { CHANGE_TYPE_LABEL, formatKst } from '../lib/format'
-import { reasonLabel } from '../lib/status'
+import { DOMAIN_LABEL, formatAlertReason, reasonLabel } from '../lib/status'
 import { useNow } from '../lib/hooks'
 import { isDataCard, useCatalogMap, useCards } from '../lib/useData'
 import type { DiffChange, Summary } from '../lib/types'
@@ -117,7 +117,7 @@ function Today() {
         <p className="px-4 pt-1.5 text-xs text-muted">현재 시각과 다음 발표 예정 시각을 이 기기에서 직접 비교합니다.</p>
       </section>
 
-      <CoDeterioration summary={s} />
+      <CoDeterioration summary={s} catalog={catalog} />
 
       <InstallTip />
 
@@ -162,7 +162,7 @@ function Headline({ change, summary }: { change: DiffChange; summary: Summary })
   )
 }
 
-function CoDeterioration({ summary }: { summary: Summary }) {
+function CoDeterioration({ summary, catalog }: { summary: Summary; catalog: Map<string, import('../lib/types').CatalogIndicator> }) {
   const ch = summary.checks
   const vol = ch.volatility
   const volObserved = Object.values(vol).some((v) => v.state === 'observed')
@@ -187,7 +187,7 @@ function CoDeterioration({ summary }: { summary: Summary }) {
           <ul className="mt-1 flex flex-col gap-1">
             {Object.entries(ch.co_deterioration.domains).map(([k, d]) => (
               <li key={k} className="flex flex-wrap justify-between gap-2">
-                <span>{k === 'credit' ? '신용' : k === 'earnings' ? '실적' : '고용'}</span>
+                <span>{DOMAIN_LABEL[k] ?? k}</span>
                 <span>
                   <Badge tone={d.state === 'deteriorating' ? 'danger' : d.state === 'unconfirmed' ? 'warn' : 'neutral'}>{d.label}</Badge>
                   {d.reason && <span className="ml-1 text-xs text-muted">{reasonLabel(d.reason)}</span>}
@@ -204,7 +204,7 @@ function CoDeterioration({ summary }: { summary: Summary }) {
               <Badge tone="warn">판단 보류</Badge> 필수 입력 일부가 유효하지 않거나 예정 시각을 넘겨 정상 해제하지 않았습니다. 이전 유효 판정: <strong>{alert.previous_valid?.status === 'active' ? '점검 필요' : alert.previous_valid?.status === 'cleared' ? '악화 미관측' : '없음'}</strong>
               {alert.previous_valid?.decision_at && ` (${formatKst(alert.previous_valid.decision_at)})`}
               <br />
-              <span className="text-xs text-muted">사유: {alert.reasons.join(', ')}</span>
+              <span className="text-xs text-muted">사유: {alert.reasons.map((r) => formatAlertReason(r, catalog)).join(', ')}</span>
             </p>
           ) : (
             <p className="text-sm">{alert.status === 'active' ? '동반 악화가 관측된 영역이 있습니다. 각 지표를 직접 열어 확인하세요.' : '동반 악화가 관측된 영역이 없습니다.'}</p>

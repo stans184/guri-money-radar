@@ -14,6 +14,7 @@ import { isDataCard, useSeries } from '../lib/useData'
 import { delta, onOrBefore, periodChange, periodStart, addDays, type Point } from '../lib/compute'
 import { buildIndicatorBrief } from '../lib/aiBrief'
 import { formatDelta, formatKst, formatNumber, formatValue, MEASUREMENT_LABEL } from '../lib/format'
+import { PRECISION_LABEL, reasonLabel, RISK_DIRECTION_LABEL } from '../lib/status'
 import type { CatalogIndicator, DataCard, IndicatorCard, PartialCard, SourceLinkCard } from '../lib/types'
 
 const LineChart = lazy(() => import('../components/Chart'))
@@ -296,7 +297,7 @@ function CalcView({ card, ind, change, period }: { card: DataCard; ind: CatalogI
         <dd>{formatKst(card.available_at)}</dd>
         <dt className="text-muted">최초 발표</dt>
         <dd>
-          {card.released_at ? formatKst(card.released_at) : '미상'} ({card.released_at_precision})
+          {card.released_at ? formatKst(card.released_at) : '미상'} ({PRECISION_LABEL[card.released_at_precision ?? 'unknown'] ?? card.released_at_precision})
         </dd>
         <dt className="text-muted">최초 수집</dt>
         <dd>{formatKst(card.first_seen_at)}</dd>
@@ -340,7 +341,7 @@ function CalcView({ card, ind, change, period }: { card: DataCard; ind: CatalogI
                     {v.value} (기간 {v.window}, 관측 {v.n}개)
                   </span>
                 ) : (
-                  <span className="text-muted">계산 보류 — {String(pct[`${k}_reason`] ?? '이력 부족')}</span>
+                  <span className="text-muted">계산 보류 — {reasonLabel(typeof pct[`${k}_reason`] === 'string' ? (pct[`${k}_reason`] as string) : 'insufficient_history')}</span>
                 )}
               </li>
             )
@@ -353,9 +354,9 @@ function CalcView({ card, ind, change, period }: { card: DataCard; ind: CatalogI
                   {card.velocity.zscore} (표본 {card.velocity.sample_size}, 기간 {card.velocity.window}, 현재 관측치 제외)
                 </span>
               ) : (
-                <span className="text-muted">계산 보류 — {card.velocity.reason}</span>
+                <span className="text-muted">계산 보류 — {reasonLabel(card.velocity.reason)}</span>
               )}
-              <div className="text-xs text-muted">|z|는 급변 크기만 뜻합니다. 위험 방향: {ind.risk_direction}</div>
+              <div className="text-xs text-muted">|z|는 급변 크기만 뜻합니다. 위험 방향: {RISK_DIRECTION_LABEL[ind.risk_direction] ?? ind.risk_direction}</div>
             </li>
           )}
         </ul>
@@ -425,7 +426,7 @@ function PartialView({ card, ind }: { card: PartialCard; ind: CatalogIndicator }
                     조업일수 조정 <DeltaText delta={w.per_working_day_yoy_pct} diffUnit="%" />
                   </span>
                 </div>
-                {w.reason && <div className="text-xs text-muted">{w.reason}</div>}
+                {w.reason && <div className="text-xs text-muted">{reasonLabel(w.reason)}</div>}
               </li>
             ))}
           </ul>

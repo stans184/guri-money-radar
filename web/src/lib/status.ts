@@ -1,5 +1,5 @@
 // 3축 상태 (data_validity · schedule_state · client_sync_state) 표시 규칙
-import type { ClientSyncState, DataValidity, ScheduleState } from './types'
+import type { CatalogIndicator, ClientSyncState, DataValidity, RiskDirection, ScheduleState } from './types'
 
 /** 프론트엔드 자가 경고: Actions 예약 지연·누락 시에도 현재 시각과 next_expected_at 을 비교한다. */
 export function recomputeSchedule(
@@ -36,16 +36,58 @@ export const SYNC_LABEL: Record<ClientSyncState, string> = {
   no_cache: '자료 없음',
 }
 
+export const DOMAIN_LABEL: Record<string, string> = {
+  credit: '신용',
+  employment: '고용',
+  earnings: '실적',
+}
+
+export const RISK_DIRECTION_LABEL: Record<RiskDirection, string> = {
+  higher_is_riskier: '값이 높아질수록 위험 방향',
+  lower_is_riskier: '값이 낮아질수록 위험 방향',
+  two_sided: '양방향 급변 주의',
+  context_dependent: '맥락에 따라 달라짐',
+}
+
+export const PRECISION_LABEL: Record<string, string> = {
+  timestamp: '시각 기준',
+  date_only: '날짜 기준',
+  unknown: '정밀도 미상',
+}
+
 export const REASON_LABEL: Record<string, string> = {
   manual_entry_missing: '수동 입력 대기 — 아직 입력된 수치가 없습니다',
   no_data: '수집된 수치가 없습니다',
   fetch_failed: '이번 수집에 실패했습니다',
   local_source_not_configured: '개인 PC 심화 분석에서만 계산합니다',
   fewer_than_two_observations: '비교할 관측치가 부족합니다',
+  link_only_public_build: '공개본 출처 링크 전용',
+  next_release_pending_release: '다음 발표 대기 중',
+  next_release_overdue: '다음 발표 예정 시각 초과',
+  insufficient_comparison: '비교할 표본이 부족합니다',
+  no_indicator: '연결된 지표가 없습니다',
+  insufficient_history: '이력 부족',
+  insufficient_samples: '표본 수 부족',
+  zero_std: '과거 변화 표준편차가 0',
+  no_current_change: '현재 구간 변화 없음',
+  no_prior_year_same_window: '전년 동일 구간 자료 없음',
+  no_observation_on_or_before_target: '비교 기준일 이전 자료 없음',
+  overdue: '예정 시각 초과',
 }
 
-export function reasonLabel(reason?: string): string {
+export function reasonLabel(reason?: string | null): string {
   if (!reason) return ''
   if (reason.startsWith('input_fetch_failed:')) return `입력 지표(${reason.split(':')[1]}) 수집 실패`
+  const yr = /^insufficient_history_(\d+)y_only$/.exec(reason)
+  if (yr) return `최근 ${yr[1]}년 이력만 제공`
   return REASON_LABEL[reason] ?? reason
+}
+
+export function formatAlertReason(raw: string, catalog?: Map<string, CatalogIndicator>): string {
+  const idx = raw.indexOf(':')
+  if (idx <= 0) return reasonLabel(raw)
+  const id = raw.slice(0, idx)
+  const code = raw.slice(idx + 1)
+  const name = catalog?.get(id)?.short_name ?? catalog?.get(id)?.name ?? id
+  return `${name}: ${reasonLabel(code)}`
 }

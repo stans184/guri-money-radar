@@ -128,6 +128,16 @@ describe('buildIndicatorBrief', () => {
     const pair = buildIndicatorBrief({ ind: catalog.indicators[0], card: dataCard, catalog, cards: [dataCard, linkCard], summary, focus: 'understand', points: pts(5) })
     expect(pair).toMatch(/지표 vix: 권리 제한으로 수치 미제공 — 출처에서 직접 확인 https:\/\/cboe\.example\/vix/)
   })
+
+  it('falls back to 3y percentile with Korean reason when 5y percentile is withheld', () => {
+    const card3y: DataCard = {
+      ...dataCard,
+      percentiles: { pct_5y: null, pct_5y_reason: 'insufficient_history_3y_only', pct_3y: { value: 64.2, window: '3y', n: 756 } },
+    }
+    const text = buildIndicatorBrief({ ind: catalog.indicators[0], card: card3y, catalog, cards: [card3y], summary, focus: 'understand', points: pts(5) })
+    expect(text).toContain('지난 3년 중 위치: 백분위 64.2 (관측 756개')
+    expect(text).toContain('최근 3년 이력만 제공')
+  })
 })
 
 describe('buildChangeBrief', () => {
@@ -146,11 +156,27 @@ describe('buildChangeBrief', () => {
         headline: { indicator_id: 'dgs10', change_type: 'new_release', from_date: '2026-12-17', from_value: 4.1, to_date: '2026-12-18', to_value: 4.15, delta: 5, diff_unit: 'bp' },
         changes: [{ indicator_id: 'dgs10', change_type: 'new_release', from_date: '2026-12-17', from_value: 4.1, to_date: '2026-12-18', to_value: 4.15, delta: 5, diff_unit: 'bp' }],
       },
+      checks: {
+        volatility: {},
+        co_deterioration: {
+          domains: {
+            credit: { state: 'not_deteriorating', label: '악화 미관측' },
+            employment: { state: 'unconfirmed', label: '아직 확인되지 않음', reason: 'next_release_pending_release' },
+            earnings: { state: 'unconfirmed', label: '아직 확인되지 않음', reason: 'link_only_public_build' },
+          },
+          causal_conclusion: null,
+          notice: '인과 결론 없음',
+        },
+        alert: { status: 'cleared', shown_status: 'cleared', reasons: [], previous_valid: null, name: '점검', inputs: [] },
+      },
       pipeline: { run_id: null, scheduled_at: null, validation_warnings: [] },
     } as unknown as Summary
     const text = buildChangeBrief({ summary: s, catalog, focus: 'causes' })
     expect(text).toContain('가장 눈에 띄는 변화')
     expect(text).toContain('2026-12-17 4.10% → 2026-12-18 4.15% (+5bp)')
     expect(text).toContain('원인 찾기')
+    expect(text).toContain('- 신용: 악화 미관측')
+    expect(text).toContain('- 고용: 아직 확인되지 않음 (다음 발표 대기 중)')
+    expect(text).toContain('- 실적: 아직 확인되지 않음 (공개본 출처 링크 전용)')
   })
 })

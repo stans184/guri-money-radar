@@ -3,7 +3,7 @@
 // 권리 제한(link_only) 지표는 카드에 수치가 없으므로 글에도 수치가 들어가지 않는다.
 import { delta as deltaOf, PERIODS, type Point } from './compute'
 import { FREQUENCY_LABEL, formatDelta, formatKst, formatValue, MEASUREMENT_LABEL } from './format'
-import { reasonLabel, SCHEDULE_LABEL } from './status'
+import { DOMAIN_LABEL, reasonLabel, SCHEDULE_LABEL } from './status'
 import type { Catalog, CatalogIndicator, DataCard, IndicatorCard, PartialCard, RiskDirection, SourceLinkCard, Summary } from './types'
 
 export type AiFocus = 'understand' | 'causes' | 'history'
@@ -305,7 +305,13 @@ function latestSection(d: DataCard): Section {
     lines.push(`- ${c.label} 대비 (${c.compare_date}, ${formatValue(c.prev_value, d.unit, d.value_decimals)}): ${formatDelta(c.delta, d.diff_unit)}`)
   }
   const p5 = d.percentiles?.pct_5y
-  if (p5 && typeof p5 === 'object') lines.push(`- 지난 ${windowLabel(p5.window)} 중 위치: 백분위 ${p5.value} (관측 ${p5.n}개, 0=최저·100=최고)`)
+  const p3 = d.percentiles?.pct_3y
+  if (p5 && typeof p5 === 'object') {
+    lines.push(`- 지난 ${windowLabel(p5.window)} 중 위치: 백분위 ${p5.value} (관측 ${p5.n}개, 0=최저·100=최고)`)
+  } else if (p3 && typeof p3 === 'object') {
+    const why5 = typeof d.percentiles?.pct_5y_reason === 'string' ? ` (5년 백분위 보류: ${reasonLabel(d.percentiles.pct_5y_reason)})` : ''
+    lines.push(`- 지난 ${windowLabel(p3.window)} 중 위치: 백분위 ${p3.value} (관측 ${p3.n}개, 0=최저·100=최고)${why5}`)
+  }
   if (d.velocity && d.velocity.zscore !== null) lines.push(`- 최근 ${windowLabel(d.velocity.horizon)} 변화의 크기: z-score ${d.velocity.zscore} (표본 ${d.velocity.sample_size}개, 방향이 아닌 급변 크기만 뜻함)`)
   for (const r of d.revisions_recent ?? []) {
     if (r.versions.length < 2) continue
@@ -378,8 +384,16 @@ export function buildChangeBrief(x: { summary: Summary; catalog: Catalog; focus:
   if (others.length) sections.push({ heading: `그 밖의 변화 ${others.length}건`, lines: others.map(changeLine) })
   const co = summary.checks?.co_deterioration
   if (co) {
-    const STATE: Record<string, string> = { deteriorating: '악화', not_deteriorating: '악화 아님', unconfirmed: '미확인' }
-    sections.push({ heading: '변동성·심리 급변 시 동반 악화 점검 (규칙 기반, 인과 결론 아님)', lines: [...Object.values(co.domains).map((d) => `- ${d.label}: ${STATE[d.state] ?? d.state}${d.reason ? ` (${d.reason})` : ''}`), co.notice ? `- ${co.notice}` : ''] })
+    const STATE: Record<string, string> = { deteriorating: '악화 관측', not_deteriorating: '악화 미관측', unconfirmed: '아직 확인되지 않음' }
+    sections.push({
+      heading: '변동성·심리 급변 시 동반 악화 점검 (규칙 기반, 인과 결론 아님)',
+      lines: [
+        ...Object.entries(co.domains).map(
+          ([k, d]) => `- ${DOMAIN_LABEL[k] ?? k}: ${STATE[d.state] ?? d.label}${d.reason ? ` (${reasonLabel(d.reason)})` : ''}`,
+        ),
+        co.notice ? `- ${co.notice}` : '',
+      ],
+    })
   }
   return renderBrief({
     title: '최근 공개 자료 변화 — Guri Money Radar',

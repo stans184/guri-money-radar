@@ -87,11 +87,14 @@ export function addDays(date: string, days: number): string {
 
 export function addMonths(date: string, months: number): string {
   const [y, m, day] = date.split('-').map(Number)
+  const curLast = new Date(Date.UTC(y, m, 0)).getUTCDate()
   const total = y * 12 + (m - 1) + months
   const ny = Math.floor(total / 12)
   const nm = (total % 12) + 1
   const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate()
-  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`
+  // 말일 관측치(예: 11-30)는 대상 월의 말일(10-31)로 맞춘다 (pipeline/compute.py 와 동일 규칙)
+  const targetDay = day === curLast ? last : Math.min(day, last)
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`
 }
 
 export const PERIODS: Record<string, { label: string; days?: number; months?: number }> = {

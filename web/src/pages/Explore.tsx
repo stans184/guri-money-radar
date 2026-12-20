@@ -5,7 +5,7 @@ import { DeltaPill, Sparkline, StateBadges, ValueText } from '../components/Stat
 import { Badge, Card, GroupHeader, InsetList } from '../components/ui'
 import { useApp } from '../lib/store'
 import { useNow } from '../lib/hooks'
-import type { DataCard, IndicatorCard } from '../lib/types'
+import type { DataCard, IndicatorCard, PartialCard } from '../lib/types'
 import { MEASUREMENT_LABEL } from '../lib/format'
 
 export default function ExplorePage() {
@@ -68,6 +68,9 @@ function Explore() {
 /** 주식 앱 목록처럼: 이름·관측일 | 작은 추이 | 값·변화 알약 */
 function IndicatorRow({ card, now, release, measurement }: { card: IndicatorCard; now: Date; release?: { pending_window_hours?: number; grace_hours?: number }; measurement?: string }) {
   const isData = card.card_kind === 'data' && (card as DataCard).current_value !== undefined
+  const isPartial = card.card_kind === 'partial_windows'
+  const partial = isPartial ? (card as PartialCard) : null
+  const latestWindow = partial?.windows.length ? partial.windows[partial.windows.length - 1] : null
   const d = card as DataCard
   const key = d.frequency === 'daily' ? '28d' : d.frequency === 'weekly' ? '4w' : '1m'
   const cmp = isData ? d.comparisons?.[key] : undefined
@@ -76,8 +79,17 @@ function IndicatorRow({ card, now, release, measurement }: { card: IndicatorCard
       <div className="min-w-0 flex-1">
         <div className="font-semibold leading-snug">{card.short_name ?? card.name}</div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted">
-          {isData ? <span className="num">{d.observation_date}</span> : <span>{MEASUREMENT_LABEL[measurement ?? ''] ?? ''}</span>}
+          {isData ? (
+            <span className="num">{d.observation_date}</span>
+          ) : latestWindow ? (
+            <span className="num">
+              {latestWindow.period} {latestWindow.window === 'month' ? '월간' : `${latestWindow.window}일`}
+            </span>
+          ) : (
+            <span>{MEASUREMENT_LABEL[measurement ?? ''] ?? ''}</span>
+          )}
           {isData && cmp && <span>· {cmp.label} 대비</span>}
+          {latestWindow && <span>· 전년 동일 구간 대비</span>}
           {card.card_kind !== 'source_link' && <StateBadges card={card} now={now} compact release={release} />}
         </div>
       </div>
@@ -90,6 +102,13 @@ function IndicatorRow({ card, now, release, measurement }: { card: IndicatorCard
             <ValueText value={d.current_value} unit={d.unit} decimals={d.value_decimals} className="text-[0.9375rem]" />
             {cmp ? <DeltaPill delta={cmp.delta} diffUnit={d.diff_unit} className="text-xs" /> : null}
           </>
+        ) : latestWindow && partial ? (
+          <>
+            <ValueText value={latestWindow.value} unit={partial.unit} decimals={partial.value_decimals} className="text-[0.9375rem]" />
+            <DeltaPill delta={latestWindow.yoy_pct} diffUnit="%" className="text-xs" />
+          </>
+        ) : card.state.reason === 'manual_entry_missing' ? (
+          <Badge tone="warn">입력 대기</Badge>
         ) : (
           <Badge tone="danger">수치 없음</Badge>
         )}

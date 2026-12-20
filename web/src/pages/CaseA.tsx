@@ -9,7 +9,7 @@ import { DeltaText, ValueText } from '../components/Status'
 import { Badge, Card, Details, SectionTitle, Segmented } from '../components/ui'
 import { ShareButton } from '../components/Share'
 import { additiveDecomposition, delta, exactValue, onOrBefore, periodStart, type Point } from '../lib/compute'
-import { buildCaseBrief, rawNumber, type BriefSection } from '../lib/aiBrief'
+import { buildCaseBrief, rawNumber, thinPoints, type BriefSection } from '../lib/aiBrief'
 import { formatKst } from '../lib/format'
 import { useApp } from '../lib/store'
 import { usePersistentUi } from '../lib/hooks'
@@ -76,19 +76,23 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
   const decomp = pair ? additiveDecomposition(pair.values.dgs10?.delta ?? null, [pair.values.dfii10?.delta ?? null, pair.values.t10yie?.delta ?? null]) : null
   const visibleIds = revealed ? [...IDS] : ['dgs10']
   const chartStart = pair?.start ? periodStart(pair.start, mode === 'example' ? '1w' : '4w') : null
-  const chartSeries = visibleIds
-    .filter((id) => points[id])
-    .map((id) => {
-      const c = cards.get(id) as DataCard | undefined
-      return {
-        id,
-        name: id === 'dgs10' ? '명목금리 DGS10' : id === 'dfii10' ? '실질금리 DFII10' : '두 금리의 차이 T10YIE',
-        unit: '%',
-        decimals: c?.value_decimals ?? 2,
-        points: (points[id] ?? []).filter((p) => !chartStart || p.date >= chartStart),
-        dashed: id === 't10yie',
-      }
-    })
+  const chartEnd = mode === 'example' ? (pair?.end ?? null) : null
+  const chartSeries =
+    mode === 'example' && pair?.source === 'documented'
+      ? []
+      : visibleIds
+          .filter((id) => points[id])
+          .map((id) => {
+            const c = cards.get(id) as DataCard | undefined
+            return {
+              id,
+              name: id === 'dgs10' ? '명목금리 DGS10' : id === 'dfii10' ? '실질금리 DFII10' : '두 금리의 차이 T10YIE',
+              unit: '%',
+              decimals: c?.value_decimals ?? 2,
+              points: (points[id] ?? []).filter((p) => (!chartStart || p.date >= chartStart) && (!chartEnd || p.date <= chartEnd)),
+              dashed: id === 't10yie',
+            }
+          })
 
   const documentedMatch =
     mode === 'example' && pair?.source === 'series'
@@ -119,12 +123,19 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
           heading: '산술 분해 (계산상의 분해이며 경제적 설명이 아님)',
           lines: [`- 명목 변화 ${fmt(decomp.total)} = 실질 변화 ${fmt(decomp.parts[0])} + 차이 변화 ${fmt(decomp.parts[1])}${Math.abs(decomp.residual) > 0.0001 ? ` (반올림 차이 ${fmt(decomp.residual)})` : ''}`],
         })
-      const rows = chartSeries[0]?.points ?? []
-      if (rows.length) {
+      const rawRows = chartSeries[0]?.points ?? []
+      if (rawRows.length) {
+        const { rows, note } = thinPoints(rawRows)
         const byId = Object.fromEntries(chartSeries.map((cs) => [cs.id, new Map(cs.points.map((p) => [p.date, p.value]))]))
         sections.push({
           heading: '차트에 보이는 관측값',
-          lines: ['```csv', `날짜,${chartSeries.map((cs) => cs.id.toUpperCase()).join(',')}`, ...rows.map((p) => `${p.date},${chartSeries.map((cs) => (byId[cs.id].has(p.date) ? rawNumber(byId[cs.id].get(p.date)!, 2) : '')).join(',')}`), '```'],
+          lines: [
+            ...(note ? [note] : []),
+            '```csv',
+            `날짜,${chartSeries.map((cs) => cs.id.toUpperCase()).join(',')}`,
+            ...rows.map((p) => `${p.date},${chartSeries.map((cs) => (byId[cs.id].has(p.date) ? rawNumber(byId[cs.id].get(p.date)!, 2) : '')).join(',')}`),
+            '```',
+          ],
         })
       }
       if (revealed) {
@@ -205,9 +216,11 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
       <Card>
         <SectionTitle>{revealed ? '세 금리의 경로' : '명목금리의 경로'}</SectionTitle>
         <Suspense fallback={<div className="h-[230px] rounded-xl bg-raised" />}>
-          {chartSeries.length > 0 && (
+          {chartSeries.length > 0 ? (
             <LineChart title="사례 A 금리" series={chartSeries} selected={selected && chartSeries[0].points.some((p) => p.date === selected) ? selected : null} onSelect={setSelected} compareDates={[pair?.start ?? null, pair?.end ?? null]} />
-          )}
+          ) : mode === 'example' && pair?.source === 'documented' ? (
+            <p className="text-sm text-muted">이 스냅샷의 시계열에 복습 사례 날짜({ex.compare_dates[0]} ~ {ex.compare_dates[1]})가 없어 위의 문서 기록값으로 표시합니다.</p>
+          ) : null}
         </Suspense>
         {!revealed && (
           <Details summary="원자료는 언제든 직접 열람할 수 있습니다 (먼저 생각해 보고 싶다면 닫아 두세요)">

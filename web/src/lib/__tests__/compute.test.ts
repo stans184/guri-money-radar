@@ -38,4 +38,17 @@ describe('client compute rules', () => {
     expect(d.total).toBe(15)
     expect(d.residual).toBeCloseTo(0)
   })
+
+  it('handles month-end dates when moving back by months (Nov 30 → Oct 31)', () => {
+    const pts = selectAsOf(
+      [
+        ['2026-10-31', 564.7, '2026-12-20T00:00:00Z', 0],
+        ['2026-11-30', 630.0, '2026-12-20T00:00:00Z', 0],
+      ],
+      '2026-12-20T01:00:00Z',
+    )
+    const pc = periodChange(pts, '1m', '억 달러', '%')!
+    expect(pc.startDate).toBe('2026-10-31')
+    expect(pc.delta).toBeCloseTo(11.5637, 3)
+  })
 })
