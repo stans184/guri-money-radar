@@ -66,6 +66,10 @@ def fetch_all(ctx: snapshot.BuildContext, now: datetime, api_key: str | None) ->
                 continue  # 공개 CI는 제한 원천을 수집하지 않는다
             iid = ind["id"]
             start = _fetch_start(ind, now)
+            if not ctx.store.is_empty(iid) and f.get("live_window_days"):
+                # 과거 전체가 매주 재추정되는 지표: 정기 수집은 최근 구간의 신규·정정만 반영
+                start = max(start, (now - timedelta(days=int(f["live_window_days"]))).date())
+            keep_all_from = (now - timedelta(days=int(f["vintage_compaction_days"]))).date() if f.get("vintage_compaction_days") else None
             try:
                 if ctx.mode == "fixture":
                     obs = fixtures.fetch_fixture(ind, now, start)
@@ -77,7 +81,7 @@ def fetch_all(ctx: snapshot.BuildContext, now: datetime, api_key: str | None) ->
                     res = None
                     if ctx.store.is_empty(iid) and api_key:
                         try:
-                            res = fred.fetch_alfred_vintages(client, f["series_id"], start, api_key, ind.get("release", {}))
+                            res = fred.fetch_alfred_vintages(client, f["series_id"], start, api_key, ind.get("release", {}), keep_all_from)
                         except fred.FetchError as e:
                             ctx.validation_warnings.append(f"{iid}: ALFRED vintage backfill unavailable ({e}); using latest vintage with estimated lags")
                     if res is None:
@@ -265,6 +269,13 @@ def run(args: argparse.Namespace) -> int:
     started = parse_dt(args.now) if args.now else now_utc()
     scheduled_at = parse_dt(args.scheduled_at) if args.scheduled_at else started
     store = VersionStore(state_in)
+    for iid in [x.strip() for x in (args.reset_backfill or "").split(",") if x.strip()]:
+        try:
+            n = store.reset_backfill(iid)
+            print(f"[guri] reset backfill for {iid}: removed {n} backfill-only versions (will re-backfill)")
+        except ValueError as e:
+            print(f"[guri][error] {e}", file=sys.stderr)
+            return 4
     ctx = snapshot.BuildContext(
         catalog=catalog,
         learning_cases=cases,
@@ -416,6 +427,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--scheduled-at", default=None)
     p.add_argument("--retention-days", type=int, default=45)
     p.add_argument("--fail-if-all-failed", action="store_true")
+    p.add_argument(
+        "--reset-backfill",
+        default="",
+        help="comma-separated indicator ids whose versions are ALL backfill (no live observation) to re-backfill",
+    )
     args = p.parse_args(argv)
     if args.mode == "fixture" and not args.now:
         args.now = "2099-01-15T07:30:00+09:00"

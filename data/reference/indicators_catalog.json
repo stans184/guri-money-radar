@@ -210,7 +210,7 @@
         "rights_label": "Copyrighted: Citation Required",
         "citation": "Federal Reserve Bank of Chicago, Chicago Fed National Financial Conditions Index (NFCI), retrieved from FRED."
       },
-      "fetch": { "kind": "fred", "series_id": "NFCI" },
+      "fetch": { "kind": "fred", "series_id": "NFCI", "vintage_compaction_days": 150, "live_window_days": 400 },
       "history_start": "1971-01-08",
       "history_end": null,
       "vintage_support": "alfred",

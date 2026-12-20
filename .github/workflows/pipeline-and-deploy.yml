@@ -18,6 +18,11 @@ on:
       - "pipeline/**"
       - ".github/workflows/pipeline-and-deploy.yml"
   workflow_dispatch:
+    inputs:
+      reset_backfill:
+        description: "Re-backfill these indicator ids (comma-separated). Refused if any live-observed version exists."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -73,9 +78,13 @@ jobs:
         id: build
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          RESET_BACKFILL: ${{ inputs.reset_backfill || '' }}
         run: |
           set -uo pipefail
           rc=0
+          if ! [[ "$RESET_BACKFILL" =~ ^[a-z0-9_,]*$ ]]; then
+            echo "::error::reset_backfill must be comma-separated indicator ids"; exit 1
+          fi
           if [ -z "${FRED_API_KEY:-}" ]; then
             echo "::warning title=FRED_API_KEY missing::Repository secret FRED_API_KEY is not set. FRED blocks the keyless CSV endpoint from CI runners; add a free FRED API key as a secret."
           fi
@@ -84,7 +93,8 @@ jobs:
             --state-in state_repo/state \
             --state-out state_next \
             --out dist_public/data \
-            --fail-if-all-failed || rc=$?
+            --fail-if-all-failed \
+            --reset-backfill "$RESET_BACKFILL" || rc=$?
           if [ $rc -eq 0 ]; then
             status=fresh
           elif [ $rc -eq 2 ]; then

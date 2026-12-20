@@ -133,6 +133,17 @@ class VersionStore:
     def is_empty(self, indicator_id: str) -> bool:
         return not self.load(indicator_id)
 
+    def reset_backfill(self, indicator_id: str) -> int:
+        """잘못된 최초 백필을 다시 받기 위해 지운다. 실시간으로 관측한 버전(backfill=False)이
+        하나라도 있으면 거부한다 — 실제로 본 기록은 절대 지우지 않는다."""
+        versions = self.load(indicator_id)
+        live = [v for v in versions if not v.backfill]
+        if live:
+            raise ValueError(f"{indicator_id}: {len(live)} live versions present; refusing to reset")
+        n = len(versions)
+        self._cache[indicator_id] = []
+        return n
+
     # -- append ------------------------------------------------------------
     def latest_by_date(self, indicator_id: str) -> dict[str, Version]:
         latest: dict[str, Version] = {}
