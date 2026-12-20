@@ -40,23 +40,26 @@ export function AskAISheet({
   onClose,
   build,
   question,
+  initialFocus = 'understand',
   title = 'AI로 더 알아보기',
 }: {
   open: boolean
   onClose: () => void
   build: BriefBuilder
   question?: string | null
+  initialFocus?: AiFocus
   title?: string
 }) {
-  const [focus, setFocus] = useState<AiFocus>('understand')
+  const [focus, setFocus] = useState<AiFocus>(initialFocus)
   const [q, setQ] = useState<string | null>(question ?? null)
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
   useEffect(() => {
     if (open) {
       setQ(question ?? null)
+      setFocus(initialFocus)
       setState('idle')
     }
-  }, [open, question])
+  }, [open, question, initialFocus])
   const text = useMemo(() => (open ? build(focus, q) : ''), [open, build, focus, q])
   useEffect(() => setState('idle'), [text])
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'

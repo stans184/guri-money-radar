@@ -1,61 +1,56 @@
 // 사례 B · 반도체 수출 신기록은 출하량 증가를 뜻할까? (금액·단가·물량 분해, SPECSHEET §2.3)
-import { useMemo } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { TwoPane } from '../components/Layout'
-import { FirstThought, HypothesesCard, SaveBar, useComposerDraft } from '../components/Composer'
+import { CaseAskCard, ThinkFirst } from '../components/CaseParts'
+import { currentAppUrl, type BriefBuilder } from '../components/AskAI'
 import { DeltaText, ValueText } from '../components/Status'
-import { Badge, Button, Card, ExternalLink, SectionTitle, Segmented } from '../components/ui'
+import { Badge, Card, ExternalLink, SectionTitle } from '../components/ui'
 import { ShareButton } from '../components/Share'
-import { buildObservation, evidenceFromCard, type EvidenceIndicator } from '../lib/journal'
-import { formatKst, MEASUREMENT_LABEL } from '../lib/format'
+import { buildCaseBrief, type BriefSection } from '../lib/aiBrief'
+import { formatDelta, formatKst, formatValue, MEASUREMENT_LABEL } from '../lib/format'
 import { useApp } from '../lib/store'
-import { useSeries } from '../lib/useData'
-import type { LearningCase, SourceJson, Summary } from '../lib/types'
+import type { DataCard, LearningCase, Summary } from '../lib/types'
 
-type Mark = 'support' | 'weaken' | 'unknown'
-const MARK_LABEL: Record<Mark, string> = { support: '지지 근거 있음', weaken: '약화 근거 있음', unknown: '자료 없음 · 미확인' }
-
-export default function CaseB({ lc, summary, decisionAt, questionId, sharedNotice }: { lc: LearningCase; summary: Summary; decisionAt: string; questionId: string; sharedNotice?: React.ReactNode }) {
+export default function CaseB({ lc, summary, questionId, sharedNotice }: { lc: LearningCase; summary: Summary; decisionAt: string; questionId: string; sharedNotice?: React.ReactNode }) {
   const b = useApp().bundle!
-  const [draft, setDraft, meta] = useComposerDraft(`case:${lc.id}`, { type: 'release', indicator_id: lc.review_trigger_default.indicator_id, label: lc.review_trigger_default.label })
+  const [revealed, setRevealed] = useState(false)
   const monthlyId = 'kr_semis_exports_monthly'
-  const { points } = useSeries([monthlyId], decisionAt)
   const monthlyCard = summary.indicators.find((c) => c.id === monthlyId)
   const base = lc.baseline!
-  const marks = (id: string): Mark => (draft.extra[`mark_${id}`] as Mark) ?? 'unknown'
-  const setMark = (id: string, m: Mark) => setDraft((d) => ({ ...d, extra: { ...d.extra, [`mark_${id}`]: m } }))
-  const conclusion = draft.extra.conclusion ?? ''
-  const volumeConfirmed = marks('volume') === 'support'
-  const revealed = draft.revealed
+  const iqText = b.cases.indicator_questions.find((q) => q.id === questionId)?.text
 
-  const baselineEvidence: EvidenceIndicator[] = useMemo(
-    () =>
-      base.rows.map((r) => ({
-        id: r.id,
-        name: `${r.label} (${base.label})`,
-        unit: r.prev !== null ? r.unit : '%',
-        diff_unit: '%',
-        value_decimals: 1,
-        publication_policy: 'public_series' as const,
-        data_validity: 'valid',
-        compare: r.prev !== null && r.curr !== null ? { start_date: '2026-10', start_value: r.prev, end_date: '2026-11', end_value: r.curr, delta: r.change_pct } : { start_date: '2026-10', start_value: null, end_date: '2026-11', end_value: r.change_pct, delta: r.change_pct },
-        source: { provider: '산업통상부', series_id: 'ICT 수출입 동향 2026-11', url: base.source_url },
-      })),
-    [base],
+  const buildBrief: BriefBuilder = useCallback(
+    (focus, question) => {
+      const sections: BriefSection[] = [
+        {
+          heading: base.label,
+          lines: [
+            ...base.rows.map(
+              (r) =>
+                `- ${r.label} [${MEASUREMENT_LABEL[r.measurement_type] ?? r.measurement_type}]: ${r.prev !== null && r.curr !== null ? `${formatValue(r.prev, r.unit, 1)} → ${formatValue(r.curr, r.unit, 1)}, ` : ''}${formatDelta(r.change_pct, '%')} (${r.change_label})`,
+            ),
+            `- 출처: ${base.source} · ${base.source_url}`,
+          ],
+        },
+      ]
+      const m = monthlyCard as DataCard | undefined
+      if (m && m.current_value !== undefined) sections.push({ heading: '월간 반도체 수출액 (공개 시계열 최신 값)', lines: [`- ${m.observation_date}: ${formatValue(m.current_value, m.unit, m.value_decimals)}`] })
+      if (!revealed) sections.push({ heading: '아직 펼치지 않은 자료', lines: ['- 경쟁 설명 비교와 하지 않는 계산은 아직 보지 않았습니다. 위 수치만으로 먼저 추론해 보려 합니다.'] })
+      if (revealed) {
+        sections.push({
+          heading: '경쟁 설명 (동시에 성립할 수 있음)',
+          lines: lc.competing_explanations!.flatMap((e) => [`- ${e.explanation}`, `  - 다음에 확인할 근거: ${e.next_evidence}`, `  - 설명을 약화하는 관측: ${e.weakening_observation}`]),
+        })
+        sections.push({ heading: '하지 않는 계산', lines: lc.forbidden_calculations!.map((f) => `- ${f.label}: ${f.reason}`) })
+        sections.push({ heading: '해석 경계 규칙', lines: lc.boundary_rules.map((r) => `- ${r}`) })
+        if (lc.valid_conclusion_without_volume) sections.push({ heading: '수량 자료 없이 말할 수 있는 결론', lines: [`- ${lc.valid_conclusion_without_volume}`] })
+        if (lc.review_assignment) sections.push({ heading: '더 생각해 볼 과제', lines: [`- ${lc.review_assignment.text}`, `- ${lc.review_assignment.transfer_prompt}`] })
+      }
+      return buildCaseBrief({ title: lc.short_title, question: question ?? iqText ?? lc.title, summary, focus, sections, appUrl: currentAppUrl(`/case/${lc.id}`), now: new Date() })
+    },
+    [base, monthlyCard, revealed, lc, summary, iqText],
   )
-
-  const build = () => {
-    const evidence = [...baselineEvidence]
-    if (monthlyCard) evidence.push(evidenceFromCard(monthlyCard, points[monthlyId] ?? null, '3m'))
-    const sources: SourceJson[] = [{ provider: '산업통상부', series_id: 'ICT 수출입 동향', url: base.source_url }]
-    return {
-      observation: buildObservation({ summary, sources, evidence, period: '1m', compareDates: ['2026-10', '2026-11'] }),
-      kind: 'case' as const,
-      caseId: lc.id,
-      questionId,
-      questionText: lc.title,
-    }
-  }
 
   const left = (
     <>
@@ -108,14 +103,6 @@ export default function CaseB({ lc, summary, decisionAt, questionId, sharedNotic
                   <div>
                     <span className="text-muted">설명을 약화하는 관측:</span> {e.weakening_observation}
                   </div>
-                  <div className="mt-2">
-                    <Segmented
-                      label={`${e.explanation} 근거 상태`}
-                      value={marks(e.id)}
-                      onChange={(m) => setMark(e.id, m)}
-                      options={(['unknown', 'support', 'weaken'] as Mark[]).map((m) => ({ value: m, label: MARK_LABEL[m] }))}
-                    />
-                  </div>
                 </li>
               ))}
             </ul>
@@ -154,46 +141,22 @@ export default function CaseB({ lc, summary, decisionAt, questionId, sharedNotic
 
   const right = (
     <>
-      <FirstThought draft={draft} setDraft={setDraft} prompt={lc.first_prompt} unsureLabel={lc.unsure_label} savedAt={meta.savedAt} error={meta.error} />
-      {revealed && (
+      <ThinkFirst prompt={lc.first_prompt} unsureLabel={lc.unsure_label} revealed={revealed} onReveal={() => setRevealed(true)} />
+      {revealed && lc.valid_conclusion_without_volume && (
         <Card>
           <SectionTitle>지금 자료로 말할 수 있는 결론</SectionTitle>
-          <p className="mb-2 text-sm text-muted">비교 가능한 수량 자료가 없으면 아래 결론이 유효합니다. 확인되지 않은 부분을 적는 것도 정식 결론입니다.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              kind={conclusion === lc.valid_conclusion_without_volume ? 'primary' : 'secondary'}
-              onClick={() =>
-                setDraft((d) => ({
-                  ...d,
-                  extra: { ...d.extra, conclusion: lc.valid_conclusion_without_volume! },
-                  hypotheses: { ...d.hypotheses, judgement: volumeConfirmed ? d.hypotheses.judgement : 'hold', missing_data: d.hypotheses.missing_data || '동일 범위·규격의 수량(비트 출하량)과 제품별 평균판매단가' },
-                }))
-              }
-            >
-              “{lc.valid_conclusion_without_volume}”
-            </Button>
-          </div>
+          <p className="text-sm text-muted">비교 가능한 수량 자료가 없으면 아래 결론이 유효합니다. 확인되지 않은 부분을 그대로 두는 것도 정식 결론입니다.</p>
+          <p className="mt-2 rounded-xl bg-raised p-3 text-[0.9375rem] font-semibold leading-relaxed">“{lc.valid_conclusion_without_volume}”</p>
         </Card>
-      )}
-      {revealed && (
-        <HypothesesCard
-          draft={draft}
-          setDraft={setDraft}
-          catalog={b.catalog}
-          suggestions={{ alternatives: lc.competing_explanations!.map((e) => e.explanation), distinguishing: lc.competing_explanations!.map((e) => e.next_evidence) }}
-          reviewDefault={{ type: 'release', indicator_id: monthlyId }}
-        />
       )}
       {revealed && lc.review_assignment && (
         <Card>
-          <SectionTitle>복기 과제</SectionTitle>
+          <SectionTitle>더 생각해 볼 과제</SectionTitle>
           <p className="text-sm">{lc.review_assignment.text}</p>
           <p className="mt-2 text-sm text-muted">{lc.review_assignment.transfer_prompt}</p>
         </Card>
       )}
-      <Card>
-        <SaveBar draft={draft} clear={meta.clear} build={build} />
-      </Card>
+      <CaseAskCard build={buildBrief} revealed={revealed} />
     </>
   )
   return (

@@ -350,7 +350,7 @@ function chartSection(d: DataCard, x: IndicatorBriefInput): { sections: Section[
 }
 
 // ---------------------------------------------------------------- 오늘 화면: 지난 정상 자료 이후 변화
-export function buildChangeBrief(x: { summary: Summary; catalog: Catalog; focus: AiFocus; appUrl?: string; now?: Date }): string {
+export function buildChangeBrief(x: { summary: Summary; catalog: Catalog; focus: AiFocus; question?: string | null; appUrl?: string; now?: Date }): string {
   const { summary, catalog } = x
   const diff = summary.diff_since_previous
   const cards = new Map(summary.indicators.map((c) => [c.id, c]))
@@ -384,6 +384,7 @@ export function buildChangeBrief(x: { summary: Summary; catalog: Catalog; focus:
   return renderBrief({
     title: '최근 공개 자료 변화 — Guri Money Radar',
     intro: `아래는 직전 공개 스냅샷(${formatKst(diff.previous_decision_at)}) 이후 새로 나오거나 정정된 경제 자료를 정리한 학습용 메모입니다. 이 자료를 바탕으로 분석을 도와주세요.`,
+    question: x.question,
     focus: x.focus,
     subject: '이번에 바뀐 자료들',
     sections,

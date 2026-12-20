@@ -1,40 +1,58 @@
-// 설정: 개인 백업 내보내기·가져오기(AC-19), 저장 한계 고지, 설치 안내, 자료 권리, 앱 정보
-import { useEffect, useRef, useState } from 'react'
+// 설정: 개인정보 방침(기록 저장 안 함), 이전 버전 기록 내보내기·삭제, 설치 안내, 자료 권리, 앱 정보
+import { useEffect, useState } from 'react'
 import { PageTitle } from '../components/Layout'
-import { InstallGuide, StorageNoticeText } from '../components/Notices'
+import { InstallGuide } from '../components/Notices'
 import { Badge, Button, Card, Confirm, Details, ExternalLink, SectionTitle, useToast } from '../components/ui'
-import { BackupError, backupFileName, exportBackup, importBackup, type ImportReport } from '../lib/backup'
-import { db, getUi, putUi, requestPersistence } from '../lib/db'
+import { deleteLegacy, exportLegacy, hasLegacyRecords, legacySummary, type LegacySummary } from '../lib/legacy'
 import { formatKst } from '../lib/format'
 import { useApp } from '../lib/store'
-
-const ERROR_LABEL: Record<string, string> = {
-  not_json: 'JSON 형식이 아닙니다.',
-  wrong_format: 'Guri Money Radar 백업 파일이 아닙니다.',
-  unsupported_version: '지원하지 않는 백업 버전입니다.',
-  invalid_structure: '파일 구조가 올바르지 않습니다.',
-  invalid_entry: '기록 항목이 손상되었습니다.',
-  invalid_selfcheck: '자기 점검 항목이 손상되었습니다.',
-  duplicate_id: '같은 기록 ID가 두 번 들어 있습니다.',
-  count_mismatch: '항목 수가 맞지 않습니다 (손상된 파일).',
-  checksum_mismatch: '체크섬이 맞지 않습니다 (손상되었거나 편집된 파일).',
-  write_failed: '저장 중 오류가 발생했습니다.',
-}
 
 export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle sub="개인 기록은 이 기기에만 저장됩니다">설정</PageTitle>
-      <BackupCard />
-      <StorageCard />
+      <PageTitle sub="이 앱은 개인 기록을 저장하지 않습니다">설정</PageTitle>
+      <PrivacyCard />
+      <LegacyCard />
       <Card>
         <SectionTitle>홈 화면 설치</SectionTitle>
         <InstallGuide />
       </Card>
       <RightsCard />
       <AboutCard />
-      <DangerCard />
     </div>
+  )
+}
+
+function PrivacyCard() {
+  const [toast, show] = useToast()
+  const resetUi = () => {
+    try {
+      Object.keys(window.localStorage)
+        .filter((k) => k.startsWith('gmr-ui:'))
+        .forEach((k) => window.localStorage.removeItem(k))
+      show('화면 설정을 초기화했습니다. 다시 열면 기본값으로 보입니다.')
+    } catch {
+      show('초기화하지 못했습니다', 'danger')
+    }
+  }
+  return (
+    <Card>
+      <SectionTitle>기록과 AI</SectionTitle>
+      <ul className="list-disc pl-5 text-sm leading-relaxed">
+        <li>일지·메모·답변을 저장하지 않습니다. 서버나 공개 파일로 보내는 개인 정보도 없습니다.</li>
+        <li>기간 선택, 고정한 날짜 같은 화면 설정만 이 기기 브라우저에 남습니다.</li>
+        <li>
+          ‘AI로 더 알아보기’는 화면의 공개 자료를 <b>복사만</b> 합니다. 이 앱은 어떤 AI에도 연결하지 않으며, 분석은 각자 쓰는 AI 앱에서 이뤄집니다.
+        </li>
+        <li>AI 앱에 붙여 넣을 때 계좌·잔액·인증 정보 같은 개인 금융 정보는 함께 넣지 마세요.</li>
+      </ul>
+      <div className="mt-3">
+        <Button kind="ghost" onClick={resetUi} className="-ml-3">
+          화면 설정 초기화
+        </Button>
+      </div>
+      {toast}
+    </Card>
   )
 }
 
@@ -50,122 +68,55 @@ function download(name: string, text: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
-function BackupCard() {
+/** 이전 버전에서 이 기기에 남긴 기록이 있을 때만 보인다 */
+function LegacyCard() {
+  const [summary, setSummary] = useState<LegacySummary | null>(null)
+  const [confirm, setConfirm] = useState(false)
   const [toast, show] = useToast()
-  const [last, setLast] = useState<string | null>(null)
-  const [report, setReport] = useState<ImportReport | null>(null)
-  const [importError, setImportError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    getUi<string>('last_backup_at').then((v) => setLast(v ?? null)).catch(() => undefined)
+    legacySummary()
+      .then(setSummary)
+      .catch(() => setSummary(null))
   }, [])
-
-  const doExport = async (share: boolean) => {
-    setBusy(true)
-    try {
-      const file = await exportBackup()
-      const text = JSON.stringify(file, null, 1)
-      const name = backupFileName()
-      const f = new File([text], name, { type: 'application/json' })
-      if (share && navigator.canShare?.({ files: [f] })) {
-        await navigator.share({ files: [f], title: name })
-      } else {
-        download(name, text)
-      }
-      const now = new Date().toISOString()
-      await putUi('last_backup_at', now)
-      setLast(now)
-      show(`기록 ${file.entry_count}개를 백업 파일로 만들었습니다`)
-    } catch (e) {
-      if ((e as Error)?.name !== 'AbortError') show('백업 파일을 만들지 못했습니다', 'danger')
-    } finally {
-      setBusy(false)
-    }
+  if (!hasLegacyRecords(summary)) return toast
+  const s = summary!
+  const total = s.entries + s.selfchecks + s.drafts
+  const exportFile = async () => {
+    const text = await exportLegacy()
+    if (!text) return show('내보낼 기록을 찾지 못했습니다', 'danger')
+    download(`guri-money-radar-이전기록-${new Date().toISOString().slice(0, 10)}.json`, text)
+    show('파일로 내보냈습니다')
   }
-
-  const onFile = async (f: File | undefined) => {
-    if (!f) return
-    setBusy(true)
-    setReport(null)
-    setImportError(null)
-    try {
-      const text = await f.text()
-      const r = await importBackup(text)
-      setReport(r)
-    } catch (e) {
-      const code = e instanceof BackupError ? e.code : 'write_failed'
-      setImportError(`${ERROR_LABEL[code] ?? code} 기존 기록은 바뀌지 않았습니다.`)
-    } finally {
-      setBusy(false)
-      if (fileRef.current) fileRef.current.value = ''
-    }
-  }
-
-  const canShareFiles = typeof navigator !== 'undefined' && 'canShare' in navigator
   return (
     <Card>
-      <SectionTitle hint={last ? `마지막 백업 ${formatKst(last)}` : '아직 백업 없음'}>개인 백업</SectionTitle>
-      <p className="mb-3 text-sm text-muted">기록·복기·자기 점검을 버전이 명시된 JSON 파일로 내보냅니다. 파일은 이 기기 밖 어디로도 자동 전송되지 않습니다. 다른 브라우저나 기기에서 가져오면 같은 기록이 중복 없이 합쳐집니다.</p>
-      <div className="flex flex-wrap gap-2">
-        <Button kind="primary" disabled={busy} onClick={() => doExport(false)}>
-          백업 파일 내보내기
+      <SectionTitle>이전 버전 기록</SectionTitle>
+      <p className="text-sm leading-relaxed">
+        이 기기에 이전 버전에서 쓴 기록 {total}개(일지 {s.entries} · 자기 점검 {s.selfchecks} · 작성 중 초안 {s.drafts})가 남아 있습니다. 이제 앱에서 열어 볼 수 없으니, 필요하면 파일로 내보낸 뒤 지워 주세요.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button kind="primary" onClick={exportFile}>
+          파일로 내보내기
         </Button>
-        {canShareFiles && (
-          <Button disabled={busy} onClick={() => doExport(true)}>
-            파일 공유로 보내기
-          </Button>
-        )}
-        <Button disabled={busy} onClick={() => fileRef.current?.click()}>
-          백업 파일 가져오기
+        <Button kind="danger" onClick={() => setConfirm(true)}>
+          이 기기에서 지우기
         </Button>
-        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} aria-label="백업 파일 선택" />
       </div>
-      {report && (
-        <div role="status" className="mt-3 rounded-xl border border-ok/40 bg-raised p-3 text-sm">
-          <div className="font-semibold text-ok">가져오기 완료</div>
-          <ul className="mt-1 list-disc pl-5">
-            <li>새로 추가한 기록 {report.added}개</li>
-            <li>기존 기록에 합친 복기 {report.merged_reviews}개</li>
-            <li>이미 같은 상태라 건너뛴 기록 {report.unchanged}개</li>
-            {report.selfchecks_added > 0 && <li>추가한 자기 점검 {report.selfchecks_added}개</li>}
-            {report.conflicts > 0 && <li className="text-warn">최초 기록 내용이 서로 다른 기록 {report.conflicts}개 — 이 기기의 원본을 유지했습니다</li>}
-          </ul>
-        </div>
-      )}
-      {importError && (
-        <div role="alert" className="mt-3 rounded-xl border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-          가져오지 못했습니다: {importError}
-        </div>
-      )}
+      <Confirm
+        open={confirm}
+        danger
+        title="이전 기록을 지울까요?"
+        body={`이 기기에 남은 이전 기록 ${total}개가 지워지며 되돌릴 수 없습니다. 내보낸 파일이 있어도 앱으로 다시 가져올 수는 없습니다.`}
+        confirmLabel="지우기"
+        onCancel={() => setConfirm(false)}
+        onConfirm={async () => {
+          setConfirm(false)
+          if (await deleteLegacy()) {
+            setSummary(null)
+            show('이전 기록을 지웠습니다')
+          } else show('지우지 못했습니다. 이 앱을 연 다른 탭을 닫고 다시 시도하세요.', 'danger')
+        }}
+      />
       {toast}
-    </Card>
-  )
-}
-
-function StorageCard() {
-  const [est, setEst] = useState<{ usage?: number; quota?: number } | null>(null)
-  const [persisted, setPersisted] = useState<boolean | null>(null)
-  useEffect(() => {
-    navigator.storage?.estimate?.().then(setEst).catch(() => undefined)
-    navigator.storage?.persisted?.().then(setPersisted).catch(() => undefined)
-  }, [])
-  const mb = (n?: number) => (n === undefined ? '—' : `${(n / 1024 / 1024).toFixed(1)}MB`)
-  return (
-    <Card>
-      <SectionTitle>저장 위치와 한계</SectionTitle>
-      <StorageNoticeText />
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <span>
-          사용 {mb(est?.usage)} / 허용 {mb(est?.quota)}
-        </span>
-        <Badge tone={persisted ? 'ok' : 'neutral'}>{persisted ? '영구 저장 허용됨' : persisted === false ? '브라우저가 공간 회수 가능' : '영구 저장 상태 확인 불가'}</Badge>
-        {persisted === false && (
-          <Button kind="ghost" onClick={() => requestPersistence().then((v) => setPersisted(!!v))}>
-            영구 저장 요청
-          </Button>
-        )}
-      </div>
     </Card>
   )
 }
@@ -231,44 +182,6 @@ function AboutCard() {
         )}
       </dl>
       <p className="mt-2 text-xs text-muted">매수·매도 의견, 원인 단정, 종합 점수는 제공하지 않습니다. 투자 자문이 아닙니다.</p>
-    </Card>
-  )
-}
-
-function DangerCard() {
-  const [open, setOpen] = useState(false)
-  const [toast, show] = useToast()
-  return (
-    <Card>
-      <SectionTitle>이 기기의 기록 전체 삭제</SectionTitle>
-      <p className="text-sm text-muted">먼저 백업 파일을 만들어 두세요. 공개 자료 캐시는 지우지 않습니다.</p>
-      <div className="mt-2">
-        <Button kind="danger" onClick={() => setOpen(true)}>
-          기록 전체 삭제
-        </Button>
-      </div>
-      <Confirm
-        open={open}
-        danger
-        title="이 기기의 모든 기록을 삭제할까요?"
-        body="일지·복기·초안·자기 점검이 이 기기에서 모두 지워지며 되돌릴 수 없습니다. 백업 파일이 있으면 가져오기로 복원할 수 있습니다."
-        confirmLabel="모두 삭제"
-        onCancel={() => setOpen(false)}
-        onConfirm={async () => {
-          try {
-            const d = await db()
-            const tx = d.transaction(['entries', 'drafts', 'selfchecks'], 'readwrite')
-            await Promise.all([tx.objectStore('entries').clear(), tx.objectStore('drafts').clear(), tx.objectStore('selfchecks').clear()])
-            await tx.done
-            show('이 기기의 기록을 삭제했습니다')
-          } catch {
-            show('삭제하지 못했습니다', 'danger')
-          } finally {
-            setOpen(false)
-          }
-        }}
-      />
-      {toast}
     </Card>
   )
 }

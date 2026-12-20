@@ -1,6 +1,6 @@
 // 공개 데이터 로더: 같은 버전의 요약·상세를 모두 검증한 뒤 원자적으로 전환한다 (SPECSHEET §4.4).
 // - 앱 파일 캐시(서비스 워커 'gmr-app-*')와 분리된 데이터 캐시 'gmr-data-v1' 사용
-// - 개인 일지(IndexedDB)는 이 모듈이 절대 읽거나 보내지 않는다.
+// - 개인 정보는 다루지 않는다 (앱은 개인 기록을 저장하지 않는다).
 import type { Catalog, ClientSyncState, CrisisWindows, LearningCases, Latest, SeriesFile, SnapshotIndex, Summary } from './types'
 
 export const DATA_BASE = `${import.meta.env.BASE_URL}data/`

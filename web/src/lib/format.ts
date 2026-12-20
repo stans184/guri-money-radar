@@ -99,3 +99,10 @@ export function todayKst(now = new Date()): string {
   )
   return `${parts.year}-${parts.month}-${parts.day}`
 }
+
+export const CHANGE_TYPE_LABEL: Record<'new_release' | 'revision' | 'both' | 'none', string> = {
+  new_release: '신규 발표',
+  revision: '정정',
+  both: '신규 발표 + 정정',
+  none: '새 자료 없음',
+}

@@ -2,13 +2,12 @@
 import { useSyncExternalStore } from 'react'
 import { refreshData, type DataBundle } from './data'
 import type { ClientSyncState } from './types'
-import { getUi, putUi } from './db'
 
 export interface AppState {
   bundle: DataBundle | null
   syncState: ClientSyncState | 'loading'
   error: string | null
-  /** 작성 중 화면에서 새 스냅샷이 도착하면 바로 바꾸지 않고 보관 */
+  /** 보관 중인 새 스냅샷 (자동 전환 보류 시) */
   pending: DataBundle | null
   holdSwitch: number
   lastCheckedAt: string | null
@@ -88,28 +87,38 @@ export function setSwUpdateReady(v: boolean): void {
   set({ swUpdateReady: v })
 }
 
-// ---- UI 상태 (지표·기간·선택일·스크롤 기준 카드) : IndexedDB 'ui' 저장소 ----
+// ---- UI 상태 (기간·읽기 깊이·고정한 날짜·안내 닫음 등) : localStorage ----
+// 개인 기록은 저장하지 않는다. 화면 설정만 이 기기 브라우저에 남긴다.
+const UI_PREFIX = 'gmr-ui:'
 const uiCache = new Map<string, unknown>()
 
-export async function loadUi<T>(key: string, fallback: T): Promise<T> {
+function readUi<T>(key: string): T | undefined {
   if (uiCache.has(key)) return uiCache.get(key) as T
   try {
-    const v = await getUi<T>(key)
-    if (v !== undefined) {
-      uiCache.set(key, v)
-      return v
-    }
+    const raw = window.localStorage.getItem(UI_PREFIX + key)
+    if (raw === null) return undefined
+    const v = JSON.parse(raw) as T
+    uiCache.set(key, v)
+    return v
   } catch {
-    /* IndexedDB 사용 불가 시 기본값 */
+    return undefined
   }
-  return fallback
+}
+
+export async function loadUi<T>(key: string, fallback: T): Promise<T> {
+  const v = readUi<T>(key)
+  return v === undefined ? fallback : v
 }
 
 export function saveUi(key: string, value: unknown): void {
   uiCache.set(key, value)
-  putUi(key, value).catch(() => undefined)
+  try {
+    window.localStorage.setItem(UI_PREFIX + key, JSON.stringify(value))
+  } catch {
+    /* 저장 공간 부족·비공개 모드: 이번 실행 동안만 유지 */
+  }
 }
 
 export function peekUi<T>(key: string): T | undefined {
-  return uiCache.get(key) as T | undefined
+  return readUi<T>(key)
 }

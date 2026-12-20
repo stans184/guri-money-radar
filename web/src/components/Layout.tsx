@@ -6,22 +6,20 @@ import { useKeyboardInset } from '../lib/hooks'
 import { SYNC_LABEL } from '../lib/status'
 import type { ClientSyncState } from '../lib/types'
 import { Button, cx } from './ui'
-import { IconChevronLeft, IconExplore, IconGear, IconJournal, IconReview, IconToday } from './icons'
+import { IconBook, IconChevronLeft, IconExplore, IconGear, IconToday } from './icons'
 
 const TABS = [
   { to: '/', label: '오늘', Icon: IconToday, end: true },
   { to: '/explore', label: '탐색', Icon: IconExplore, end: false },
-  { to: '/journal', label: '내 기록', Icon: IconJournal, end: false },
-  { to: '/review', label: '복기', Icon: IconReview, end: false },
+  { to: '/learn', label: '학습', Icon: IconBook, end: false },
 ]
 
-const ROOT_PATHS = new Set(['/', '/explore', '/journal', '/review'])
+const ROOT_PATHS = new Set(['/', '/explore', '/learn'])
 
 /** 하위 화면의 '뒤로' 대상: 기록이 없으면(링크로 바로 연 경우) 상위 탭으로 */
 function parentOf(path: string): { to: string; label: string } {
-  if (path.startsWith('/explore/') || path === '/lab') return { to: '/explore', label: '탐색' }
-  if (path.startsWith('/journal/')) return { to: '/journal', label: '내 기록' }
-  if (path.startsWith('/review/')) return { to: '/review', label: '복기' }
+  if (path.startsWith('/explore/')) return { to: '/explore', label: '탐색' }
+  if (path === '/lab' || path.startsWith('/case/')) return { to: '/learn', label: '학습' }
   return { to: '/', label: '뒤로' }
 }
 
@@ -59,14 +57,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <div className="flex shrink-0 items-center gap-0.5">
               <StatusPill state={app.syncState} decisionAt={app.bundle?.summary.decision_at} />
-              <Link to="/settings" className="tap press-dim -mr-2 inline-flex items-center justify-center text-accent no-underline" aria-label="설정·백업">
+              <Link to="/settings" className="tap press-dim -mr-2 inline-flex items-center justify-center text-accent no-underline" aria-label="설정">
                 <IconGear className="h-[23px] w-[23px]" />
               </Link>
             </div>
           </div>
           {app.pending && (
             <div className="hairline-t flex flex-wrap items-center justify-between gap-2 bg-accent-soft/80 px-4 py-2 text-sm">
-              <span>새 공개 자료(기준 {formatKst(app.pending.summary.decision_at)})가 도착했습니다. 작성 중인 내용은 그대로 유지됩니다.</span>
+              <span>새 공개 자료(기준 {formatKst(app.pending.summary.decision_at)})가 도착했습니다.</span>
               <Button kind="primary" onClick={applyPending}>
                 최신 자료로 전환
               </Button>
@@ -78,7 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="page-pad safe-x flex-1 pt-1">{children}</main>
 
         <nav aria-label="주요 메뉴" className="hide-on-keyboard safe-bottom material-bar hairline-t fixed inset-x-0 bottom-0 z-40">
-          <ul className="mx-auto grid max-w-[720px] grid-cols-4">
+          <ul className="mx-auto grid max-w-[720px] grid-cols-3">
             {TABS.map(({ to, label, Icon, end }) => (
               <li key={to}>
                 <NavLink
@@ -173,7 +171,7 @@ function UpdateBanner() {
   const [busy, setBusy] = useState(false)
   return (
     <div className="hairline-t flex flex-wrap items-center justify-between gap-2 bg-warn-soft/80 px-4 py-2 text-sm">
-      <span>앱 새 버전이 준비됐습니다. 적용해도 이 기기의 기록은 지워지지 않습니다.</span>
+      <span>앱 새 버전이 준비됐습니다. 적용하면 화면을 새로 불러옵니다.</span>
       <Button
         kind="primary"
         disabled={busy}
@@ -189,7 +187,7 @@ function UpdateBanner() {
   )
 }
 
-/** 두 열 배치: 사용 가능 콘텐츠 폭 720 CSS px 이상에서 좌(자료·차트) / 우(대안 설명·일지) */
+/** 두 열 배치: 사용 가능 콘텐츠 폭 720 CSS px 이상에서 좌(자료·차트) / 우(질문·도움말·AI) */
 export function TwoPane({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
     <div className="@container">
@@ -239,7 +237,6 @@ export function DataGate({ children }: { children: ReactNode }) {
     <div className="mt-4 rounded-[var(--radius-card)] border border-danger/30 bg-danger-soft p-5 text-sm">
       <div className="mb-1 font-bold text-danger">자료 없음</div>
       <p>이 기기에서 아직 공개 자료를 한 번도 정상적으로 불러오지 못했습니다. 인터넷에 연결된 상태에서 다시 열어 주세요.</p>
-      <p className="mt-2 text-muted">이 기기에 저장된 내 기록은 ‘내 기록’ 탭에서 계속 볼 수 있습니다.</p>
       {app.error && <p className="mt-2 text-xs text-muted">사유: {app.error}</p>}
     </div>
   )

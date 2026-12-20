@@ -2,7 +2,7 @@
 import { Link } from 'react-router'
 import { DataGate, PageTitle } from '../components/Layout'
 import { DeltaPill, Sparkline, StateBadges, ValueText } from '../components/Status'
-import { Badge, Card, GroupHeader, InsetList, RowLink } from '../components/ui'
+import { Badge, Card, GroupHeader, InsetList } from '../components/ui'
 import { useApp } from '../lib/store'
 import { useNow } from '../lib/hooks'
 import type { DataCard, IndicatorCard } from '../lib/types'
@@ -32,23 +32,7 @@ function Explore() {
   ]
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle sub="숫자를 누르면 단위·비교일·출처와 '왜 봐야 하나'를 볼 수 있습니다. 점선 표시는 권리 제한으로 출처 링크만 제공하는 자료입니다.">탐색</PageTitle>
-
-      <section>
-        <GroupHeader>학습 사례</GroupHeader>
-        <Card className="overflow-hidden p-0">
-          <InsetList>
-            {b.cases.cases.map((c) => (
-              <li key={c.id}>
-                <RowLink to={`/case/${c.id}`}>
-                  <span className="block text-xs font-semibold text-muted">{c.short_title}</span>
-                  <span className="block font-semibold leading-snug">{c.title}</span>
-                </RowLink>
-              </li>
-            ))}
-          </InsetList>
-        </Card>
-      </section>
+      <PageTitle sub="지표를 누르면 차트·비교일·출처와 '왜 봐야 하나'를 보고, 궁금한 점은 'AI로 더 알아보기'로 쓰는 AI에 이어서 물어볼 수 있습니다. 점선 표시는 권리 제한으로 출처 링크만 제공하는 자료입니다.">탐색</PageTitle>
 
       {areas.map((area) => (
         <section key={area.id} className="flex flex-col gap-4">
@@ -77,15 +61,6 @@ function Explore() {
         </section>
       ))}
 
-      <section>
-        <GroupHeader>선택 진입</GroupHeader>
-        <Card className="overflow-hidden p-0">
-          <RowLink to="/lab">
-            <span className="block font-semibold">연구 영역 열기</span>
-            <span className="block text-xs leading-relaxed text-muted">과거 날짜 이후를 가리는 복습 모드, 조건별 분포·표본 수 비교처럼 직접 실험하는 기능입니다. 매매 신호를 제공하지 않습니다.</span>
-          </RowLink>
-        </Card>
-      </section>
     </div>
   )
 }

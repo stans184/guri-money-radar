@@ -33,25 +33,6 @@ export function IconExplore({ className, filled }: IconProps) {
   )
 }
 
-export function IconJournal({ className, filled }: IconProps) {
-  return (
-    <svg {...svgProps(className, filled)}>
-      <rect x="4.8" y="3.2" width="14.4" height="17.6" rx="2.6" fill={filled ? 'currentColor' : 'none'} fillOpacity={filled ? 0.18 : 0} />
-      <path d="M8.6 8h6.8M8.6 11.8h6.8M8.6 15.6h3.8" />
-    </svg>
-  )
-}
-
-export function IconReview({ className, filled }: IconProps) {
-  return (
-    <svg {...svgProps(className, filled)}>
-      <path d="M4.4 12.2a7.6 7.6 0 1 0 2.3-5.5" />
-      <path d="M4.2 4.4v3.9h3.9" />
-      <path d="M12 8.4V12l2.6 1.6" />
-    </svg>
-  )
-}
-
 const GEAR_PATH = (() => {
   const cx = 12
   const cy = 12

@@ -1,16 +1,16 @@
 // 오늘 탭: 지난번 정상 스냅샷 이후 변화 한 가지 + 기준 시각 + 확인 대기·갱신 누락 자료
 // 매수·매도 의견, 원인 단정, 종합 점수는 표시하지 않는다 (SPECSHEET §3.4).
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { DataGate, PageTitle } from '../components/Layout'
 import { DeltaPill, SourceLinkCardView, Sparkline, StateBadges, ValueText, scheduleOf } from '../components/Status'
-import { Badge, Button, Card, Details, GroupHeader, InsetList, LinkButton, RowLink, SectionTitle, Sheet, useSheetNavigate } from '../components/ui'
-import { IconChevronRight, IconReview } from '../components/icons'
+import { Badge, Button, Card, Details, GroupHeader, InsetList, LinkButton, RowLink, SectionTitle } from '../components/ui'
+import { IconSparkle } from '../components/icons'
 import { InstallTip } from '../components/Notices'
+import { AskAISheet, currentAppUrl, type BriefBuilder } from '../components/AskAI'
 import { useApp } from '../lib/store'
-import { CHANGE_TYPE_LABEL, isReviewDue } from '../lib/journal'
-import { listEntries } from '../lib/db'
-import { formatKst, todayKst } from '../lib/format'
+import { buildChangeBrief } from '../lib/aiBrief'
+import { CHANGE_TYPE_LABEL, formatKst } from '../lib/format'
 import { reasonLabel } from '../lib/status'
 import { useNow } from '../lib/hooks'
 import { isDataCard, useCatalogMap, useCards } from '../lib/useData'
@@ -32,14 +32,9 @@ function Today() {
   const cards = useCards()
   const catalog = useCatalogMap()
   const [askOpen, setAskOpen] = useState(false)
-  const [dueCount, setDueCount] = useState(0)
   const headline = s.diff_since_previous.headline
-
-  useEffect(() => {
-    listEntries()
-      .then((es) => setDueCount(es.filter((e) => isReviewDue(e, s, todayKst()).due).length))
-      .catch(() => undefined)
-  }, [s])
+  const headlineQuestion = headline ? (b.cases.indicator_questions.find((q) => q.indicator_id === headline.indicator_id)?.text ?? null) : null
+  const build: BriefBuilder = useCallback((focus, question) => buildChangeBrief({ summary: s, catalog: b.catalog, focus, question, appUrl: currentAppUrl('/'), now: new Date() }), [s, b.catalog])
 
   const waiting = useMemo(() => {
     return s.indicators
@@ -49,7 +44,7 @@ function Today() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle eyebrow={todayLabel()} sub="숫자를 먼저 보고, 왜 그런지 스스로 질문해 보세요. 짧게 보는 날엔 기록하지 않아도 됩니다.">
+      <PageTitle eyebrow={todayLabel()} sub="숫자를 먼저 보고, 왜 그런지 스스로 질문해 보세요. 더 궁금하면 쓰고 있는 AI에 자료를 그대로 넘겨 이어서 물어볼 수 있습니다.">
         오늘
       </PageTitle>
 
@@ -59,7 +54,8 @@ function Today() {
         {headline && (
           <div className="mt-3 flex flex-wrap gap-2">
             <Button kind="primary" onClick={() => setAskOpen(true)}>
-              왜 달라졌을까?
+              <IconSparkle className="h-[18px] w-[18px]" />
+              왜 달라졌을까? AI에게
             </Button>
             <LinkButton to={`/explore/${headline.indicator_id}`}>자료 열어 보기</LinkButton>
           </div>
@@ -123,35 +119,9 @@ function Today() {
 
       <CoDeterioration summary={s} />
 
-      {dueCount > 0 && (
-        <Link to="/review" className="press-dim flex items-center gap-3 rounded-[var(--radius-card)] bg-warn-soft p-4 font-semibold no-underline">
-          <IconReview className="h-6 w-6 shrink-0 text-warn" />
-          <span className="flex-1">확인 시점이 된 질문 {dueCount}개</span>
-          <IconChevronRight className="h-4 w-4 text-muted" />
-        </Link>
-      )}
-
-      <section>
-        <GroupHeader>연습할 질문</GroupHeader>
-        <Card className="overflow-hidden p-0">
-          <InsetList>
-            {b.cases.cases.map((c) => (
-              <li key={c.id}>
-                <RowLink to={`/case/${c.id}`}>
-                  <span className="block text-xs font-semibold text-muted">{c.short_title}</span>
-                  <span className="block font-semibold leading-snug">{c.title}</span>
-                </RowLink>
-              </li>
-            ))}
-          </InsetList>
-        </Card>
-      </section>
-
       <InstallTip />
 
-      <Sheet open={askOpen} onClose={() => setAskOpen(false)} title="어떤 질문으로 시작할까요?">
-        {headline && <QuestionPicker indicatorId={headline.indicator_id} onPicked={() => setAskOpen(false)} />}
-      </Sheet>
+      <AskAISheet open={askOpen} onClose={() => setAskOpen(false)} build={build} question={headlineQuestion} initialFocus="causes" title="왜 달라졌을까? AI로 알아보기" />
     </div>
   )
 }
@@ -188,35 +158,6 @@ function Headline({ change, summary }: { change: DiffChange; summary: Summary })
         출처 {card.name} · 실제 이용 가능 시각 {formatKst(card.available_at)}
         {card.backfill && ' · 연구용 복원 구간'}
       </div>
-    </div>
-  )
-}
-
-export function QuestionPicker({ indicatorId, onPicked }: { indicatorId: string; onPicked: () => void }) {
-  const b = useApp().bundle!
-  const navigate = useSheetNavigate()
-  const qs = b.cases.indicator_questions.filter((q) => q.indicator_id === indicatorId)
-  const go = (to: string) => {
-    navigate(to)
-    onPicked()
-  }
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="overflow-hidden rounded-xl bg-raised">
-        <InsetList>
-          {qs.map((q) => (
-            <li key={q.id}>
-              <button type="button" onClick={() => go(q.case_id ? `/case/${q.case_id}?q=${q.id}` : `/note/${indicatorId}?q=${q.id}`)} className="pressable flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left">
-                <span className="flex-1 font-semibold leading-snug">{q.text}</span>
-                <IconChevronRight className="h-4 w-4 shrink-0 text-muted/70" />
-              </button>
-            </li>
-          ))}
-        </InsetList>
-      </div>
-      <Button kind="secondary" onClick={() => go(`/note/${indicatorId}`)} className="w-full">
-        내 질문을 직접 쓰기
-      </Button>
     </div>
   )
 }

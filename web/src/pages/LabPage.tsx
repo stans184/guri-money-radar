@@ -2,12 +2,11 @@
 // 매매 신호가 아니며, 분석 전 고른 조건과 결과를 본 뒤 바꾼 조건을 구분해 남긴다.
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { DataGate, PageTitle } from '../components/Layout'
-import { ThoughtBlock } from '../components/JournalBlocks'
-import { Badge, Button, Card, Details, SectionTitle, Segmented, TextArea, TextInput } from '../components/ui'
+import { Badge, Button, Card, Details, SectionTitle, Segmented, TextInput } from '../components/ui'
 import { addDays, exactValue, onOrBefore, selectAsOf, type Point } from '../lib/compute'
 import { getCrisisWindows } from '../lib/data'
+import { usePersistentUi } from '../lib/hooks'
 import { formatDelta, formatValue } from '../lib/format'
-import { useDraft, usePersistentUi } from '../lib/hooks'
 import { runLab, specKey, type ConditionSpec, type Direction, type OutcomeSpec } from '../lib/lab'
 import { useApp } from '../lib/store'
 import { isDataCard, useSeries } from '../lib/useData'
@@ -67,7 +66,6 @@ function IndicatorSelect({ value, onChange, label, cards }: { value: string; onC
 interface ReplayDraft {
   indicatorId: string
   cutoff: string
-  sentence: string
   revealed: boolean
 }
 
@@ -80,7 +78,8 @@ function endOfDayKst(date: string): string {
 function BlindReplay() {
   const b = useApp().bundle!
   const cards = usePublicDataCards()
-  const [d, setD, meta] = useDraft<ReplayDraft>('lab:replay', { indicatorId: cards[0]?.id ?? 'dgs10', cutoff: '', sentence: '', revealed: false })
+  // 화면을 벗어나면 사라지는 실험 상태 (저장하지 않음)
+  const [d, setD] = useState<ReplayDraft>({ indicatorId: cards[0]?.id ?? 'dgs10', cutoff: '', revealed: false })
   const [crisis, setCrisis] = useState<CrisisWindows | null>(null)
   useEffect(() => {
     getCrisisWindows(b.summary.snapshot_id).then(setCrisis).catch(() => setCrisis(null))
@@ -103,7 +102,7 @@ function BlindReplay() {
     const span = (new Date(maxCutoff).getTime() - new Date(minCutoff).getTime()) / 86400_000
     const day = addDays(minCutoff, Math.floor(Math.random() * Math.max(1, span)))
     const p = onOrBefore(latest, day)
-    setD((x) => ({ ...x, cutoff: p?.date ?? day, sentence: '', revealed: false }))
+    setD((x) => ({ ...x, cutoff: p?.date ?? day, revealed: false }))
   }
 
   const windowStart = validCutoff ? addDays(d.cutoff, -365) : null
@@ -123,10 +122,10 @@ function BlindReplay() {
       <Card>
         <SectionTitle hint="당시 알 수 있던 값(발표 시각 기준)만 보여 줍니다">가린 채 다시 보기</SectionTitle>
         <div className="flex flex-col gap-3">
-          <IndicatorSelect label="지표" value={d.indicatorId} cards={cards} onChange={(v) => setD((x) => ({ ...x, indicatorId: v, cutoff: '', sentence: '', revealed: false }))} />
+          <IndicatorSelect label="지표" value={d.indicatorId} cards={cards} onChange={(v) => setD((x) => ({ ...x, indicatorId: v, cutoff: '', revealed: false }))} />
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-40 flex-1">
-              <TextInput label="기준일 (이후는 가림)" type="date" value={d.cutoff} onChange={(v) => setD((x) => ({ ...x, cutoff: v, sentence: '', revealed: false }))} />
+              <TextInput label="기준일 (이후는 가림)" type="date" value={d.cutoff} onChange={(v) => setD((x) => ({ ...x, cutoff: v, revealed: false }))} />
             </div>
             <Button onClick={pickRandom} disabled={!minCutoff}>
               무작위 날짜
@@ -136,7 +135,7 @@ function BlindReplay() {
             <div className="flex flex-wrap gap-1 text-sm">
               <span className="text-xs text-muted">사례 분석용 시점:</span>
               {crisisDates.map((w) => (
-                <button key={w.id} type="button" className="tap rounded-full bg-fill px-3 text-xs" onClick={() => setD((x) => ({ ...x, cutoff: w.peak_date, sentence: '', revealed: false }))}>
+                <button key={w.id} type="button" className="tap rounded-full bg-fill px-3 text-xs" onClick={() => setD((x) => ({ ...x, cutoff: w.peak_date, revealed: false }))}>
                   {w.name}
                 </button>
               ))}
@@ -163,13 +162,12 @@ function BlindReplay() {
             {!d.revealed && before.some((p) => p.backfill) && <p className="mt-1 text-xs text-muted">일부 구간은 공식 빈티지에 보수적 발표 지연을 적용한 연구용 복원 값입니다.</p>}
           </Card>
           <Card>
-            <SectionTitle hint={meta.savedAt ? '이 기기에 저장됨' : undefined}>가리기 전 한 문장</SectionTitle>
-            <ThoughtBlock title="내 예상">
-              <TextArea label="이후 13주 동안 무엇이 보일까요? 그렇게 생각한 근거는?" value={d.sentence} disabled={d.revealed} onChange={(t) => setD((x) => ({ ...x, sentence: t }))} />
-            </ThoughtBlock>
+            <SectionTitle>가리기 전에 먼저 생각해 보기</SectionTitle>
+            <p className="text-[0.9375rem] leading-relaxed">이후 13주 동안 무엇이 보일까요? 그렇게 생각한 근거는 무엇인가요?</p>
+            {!d.revealed && <p className="mt-1 text-xs text-muted">적어 두지 않아도 됩니다. 예상 하나를 정한 뒤 공개해 비교해 보세요.</p>}
             {!d.revealed ? (
-              <div className="mt-2">
-                <Button kind="primary" disabled={!d.sentence.trim()} onClick={() => setD((x) => ({ ...x, revealed: true }))}>
+              <div className="mt-3">
+                <Button kind="primary" onClick={() => setD((x) => ({ ...x, revealed: true }))}>
                   이후 13주 공개
                 </Button>
               </div>
@@ -199,8 +197,8 @@ function BlindReplay() {
                     </ul>
                   </Details>
                 )}
-                <p className="text-xs text-muted">결과가 예상과 같았더라도 그 이유까지 맞았는지는 별개입니다. 4주 전후 자기 점검의 ‘처음 보는 사례’로 써도 됩니다.</p>
-                <Button kind="ghost" className="self-start" onClick={() => setD((x) => ({ ...x, cutoff: '', sentence: '', revealed: false }))}>
+                <p className="text-xs text-muted">결과가 예상과 같았더라도 그 이유까지 맞았는지는 별개입니다.</p>
+                <Button kind="ghost" className="self-start" onClick={() => setD((x) => ({ ...x, cutoff: '', revealed: false }))}>
                   새 날짜로 다시
                 </Button>
               </div>
@@ -235,8 +233,9 @@ const HORIZONS = [
 function ConditionLab() {
   const b = useApp().bundle!
   const cards = usePublicDataCards()
-  const [form, setForm] = useDraft('lab:condition', { condId: 'ic4wsa', window: '28', direction: 'up' as Direction, threshold: '20000', outId: 'dgs10', horizon: '91' })
-  const [runs, setRuns] = usePersistentUi<LabRun[]>('lab_runs', [])
+  // 실험 조건과 결과는 이 화면에서만 유지한다 (저장하지 않음)
+  const [form, setForm] = useState({ condId: 'ic4wsa', window: '28', direction: 'up' as Direction, threshold: '20000', outId: 'dgs10', horizon: '91' })
+  const [runs, setRuns] = useState<LabRun[]>([])
   const condCard = cards.find((c) => c.id === form.condId) ?? cards[0]
   const outCard = cards.find((c) => c.id === form.outId) ?? cards[0]
   const cond: ConditionSpec = { indicatorId: condCard?.id ?? '', windowDays: Number(form.window), direction: form.direction, threshold: Number(form.threshold) || 0, diffUnit: condCard?.diff_unit ?? 'bp' }

@@ -1,19 +1,20 @@
 // 사례 A · 미국 10년물 금리가 오르면 기대인플레이션이 오른 것일까? (SPECSHEET §2.3)
 // 단계적 공개: 처음에는 질문과 명목금리(DGS10)만 → 첫 생각 또는 '아직 모르겠어요' → DFII10·T10YIE 펼침.
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { TwoPane } from '../components/Layout'
-import { FirstThought, HypothesesCard, SaveBar, useComposerDraft } from '../components/Composer'
+import { CaseAskCard, ThinkFirst } from '../components/CaseParts'
+import { currentAppUrl, type BriefBuilder } from '../components/AskAI'
 import { DeltaText, ValueText } from '../components/Status'
 import { Badge, Card, Details, SectionTitle, Segmented } from '../components/ui'
 import { ShareButton } from '../components/Share'
 import { additiveDecomposition, delta, exactValue, onOrBefore, periodStart, type Point } from '../lib/compute'
-import { buildObservation, evidenceFromCard } from '../lib/journal'
+import { buildCaseBrief, rawNumber, type BriefSection } from '../lib/aiBrief'
 import { formatKst } from '../lib/format'
 import { useApp } from '../lib/store'
 import { usePersistentUi } from '../lib/hooks'
 import { useSeries } from '../lib/useData'
-import type { DataCard, LearningCase, SourceJson, Summary } from '../lib/types'
+import type { DataCard, LearningCase, Summary } from '../lib/types'
 
 const LineChart = lazy(() => import('../components/Chart'))
 const IDS = ['dgs10', 'dfii10', 't10yie'] as const
@@ -56,7 +57,7 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
   const [mode, setMode] = usePersistentUi<'live' | 'example'>(`case_mode:${lc.id}`, initialPeriod === 'example' ? 'example' : 'live')
   const [period, setPeriod] = usePersistentUi<string>(`case_period:${lc.id}`, initialPeriod && initialPeriod !== 'example' ? initialPeriod : lc.default_period)
   const [selected, setSelected] = usePersistentUi<string | null>(`case_selected:${lc.id}`, null)
-  const [draft, setDraft, meta] = useComposerDraft(`case:${lc.id}`, { type: 'release', indicator_id: lc.review_trigger_default.indicator_id, label: lc.review_trigger_default.label })
+  const [revealed, setRevealed] = useState(false)
   const { points, loading, errors } = useSeries([...IDS], decisionAt)
   const cards = useMemo(() => new Map(summary.indicators.map((c) => [c.id, c])), [summary])
   const ex = lc.review_example!
@@ -72,7 +73,6 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
     return commonPair(points, period)
   }, [mode, points, period, ex])
 
-  const revealed = draft.revealed
   const decomp = pair ? additiveDecomposition(pair.values.dgs10?.delta ?? null, [pair.values.dfii10?.delta ?? null, pair.values.t10yie?.delta ?? null]) : null
   const visibleIds = revealed ? [...IDS] : ['dgs10']
   const chartStart = pair?.start ? periodStart(pair.start, mode === 'example' ? '1w' : '4w') : null
@@ -95,40 +95,49 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
       ? ex.rows.every((r) => Math.abs((pair.values[r.indicator_id]?.start ?? NaN) - r.values[0]) < 0.0001 && Math.abs((pair.values[r.indicator_id]?.end ?? NaN) - r.values[1]) < 0.0001)
       : null
 
-  const build = () => {
-    const ids = visibleIds
-    const evidence = ids.map((id) => {
-      const card = cards.get(id)!
-      const ev = evidenceFromCard(card, points[id] ?? null, period, pair?.start && pair?.end ? [pair.start, pair.end] : undefined)
-      if (pair?.source === 'documented' && pair.values[id]) {
-        const v = pair.values[id]
-        ev.compare = { start_date: pair.start, start_value: v.start, end_date: pair.end!, end_value: v.end!, delta: v.delta }
-        ev.values = [
-          [pair.start!, v.start!],
-          [pair.end!, v.end!],
-        ]
-        ev.observation_date = pair.end!
-        ev.current_value = v.end!
+  const NAMES: Record<string, string> = { dgs10: '명목금리 DGS10', dfii10: '실질금리 DFII10 (물가연동국채)', t10yie: '두 금리의 차이 T10YIE (손익분기 인플레이션)' }
+  const iqText = b.cases.indicator_questions.find((q) => q.id === questionId)?.text
+  const buildBrief: BriefBuilder = useCallback(
+    (focus, question) => {
+      const sections: BriefSection[] = []
+      sections.push({
+        heading: mode === 'example' ? `비교 구간 — ${ex.label}` : `비교 구간 — 지금 공개 자료 (${PERIOD_LABEL[period] ?? period})`,
+        lines: pair
+          ? [
+              `- ${pair.start} → ${pair.end} (세 금리가 모두 있는 같은 날짜끼리 비교, 변화는 bp, 1bp = 0.01%p)`,
+              ...visibleIds.map((id) => {
+                const v = pair.values[id]
+                return `- ${NAMES[id]}: ${v?.start ?? '—'}% → ${v?.end ?? '—'}% (${v?.delta === null || v?.delta === undefined ? '미확인' : `${v.delta > 0 ? '+' : v.delta < 0 ? '−' : '±'}${Math.abs(Math.round(v.delta * 10) / 10)}bp`})`
+              }),
+              mode === 'example' ? `- ${ex.notice}` : '',
+            ]
+          : ['- 비교할 공통 관측일이 없습니다.'],
+      })
+      if (!revealed) sections.push({ heading: '아직 펼치지 않은 자료', lines: ['- 실질금리(DFII10)와 두 금리의 차이(T10YIE)는 아직 보지 않았습니다. 명목금리만 보고 먼저 추론해 보려 합니다.'] })
+      if (revealed && decomp)
+        sections.push({
+          heading: '산술 분해 (계산상의 분해이며 경제적 설명이 아님)',
+          lines: [`- 명목 변화 ${fmt(decomp.total)} = 실질 변화 ${fmt(decomp.parts[0])} + 차이 변화 ${fmt(decomp.parts[1])}${Math.abs(decomp.residual) > 0.0001 ? ` (반올림 차이 ${fmt(decomp.residual)})` : ''}`],
+        })
+      const rows = chartSeries[0]?.points ?? []
+      if (rows.length) {
+        const byId = Object.fromEntries(chartSeries.map((cs) => [cs.id, new Map(cs.points.map((p) => [p.date, p.value]))]))
+        sections.push({
+          heading: '차트에 보이는 관측값',
+          lines: ['```csv', `날짜,${chartSeries.map((cs) => cs.id.toUpperCase()).join(',')}`, ...rows.map((p) => `${p.date},${chartSeries.map((cs) => (byId[cs.id].has(p.date) ? rawNumber(byId[cs.id].get(p.date)!, 2) : '')).join(',')}`), '```'],
+        })
       }
-      return ev
-    })
-    const sources: SourceJson[] = ids.map((id) => b.catalog.indicators.find((i) => i.id === id)!.source)
-    return {
-      observation: buildObservation({
-        summary,
-        sources,
-        evidence,
-        period: mode === 'example' ? 'example' : period,
-        compareDates: pair?.start && pair.end ? [pair.start, pair.end] : [],
-        decomposition: revealed && decomp ? { total: 'dgs10', parts: ['dfii10', 't10yie'], total_delta: decomp.total, part_deltas: decomp.parts, residual: decomp.residual, unit: 'bp' } : undefined,
-        caseExample: mode === 'example' ? { label: ex.label, notice: ex.notice } : undefined,
-      }),
-      kind: 'case' as const,
-      caseId: lc.id,
-      questionId,
-      questionText: lc.title,
-    }
-  }
+      if (revealed) {
+        sections.push({ heading: '해석 경계 규칙', lines: lc.boundary_rules.map((r) => `- ${r}`) })
+        if (lc.suggested_alternatives?.length) sections.push({ heading: '생각해 볼 다른 설명', lines: lc.suggested_alternatives.map((r) => `- ${r}`) })
+        if (lc.suggested_distinguishing?.length) sections.push({ heading: '설명을 가려낼 자료', lines: lc.suggested_distinguishing.map((r) => `- ${r}`) })
+      }
+      sections.push({ heading: '출처', lines: IDS.filter((id) => visibleIds.includes(id)).map((id) => b.catalog.indicators.find((i) => i.id === id)).filter(Boolean).map((i) => `- ${i!.name}: ${i!.source.provider} · ${i!.source.url}`) })
+      return buildCaseBrief({ title: lc.short_title, question: question ?? iqText ?? lc.title, summary, focus, sections, appUrl: currentAppUrl(`/case/${lc.id}`), now: new Date() })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mode, period, pair, revealed, decomp, chartSeries, lc, summary, b.catalog, iqText],
+  )
 
   const left = (
     <>
@@ -243,24 +252,19 @@ export default function CaseA({ lc, summary, decisionAt, questionId, initialPeri
 
   const right = (
     <>
-      <FirstThought draft={draft} setDraft={setDraft} prompt={lc.first_prompt} unsureLabel={lc.unsure_label} savedAt={meta.savedAt} error={meta.error} />
+      <ThinkFirst prompt={lc.first_prompt} unsureLabel={lc.unsure_label} revealed={revealed} onReveal={() => setRevealed(true)} />
       {revealed && (
-        <>
-          <Details summary="예시: 사용자가 직접 고쳐 쓰는 4단계">
-            <ol className="flex flex-col gap-2">
-              {ex.steps.map((s) => (
-                <li key={s.kind}>
-                  <span className="font-semibold">{s.label}</span>: {s.text}
-                </li>
-              ))}
-            </ol>
-          </Details>
-          <HypothesesCard draft={draft} setDraft={setDraft} catalog={b.catalog} suggestions={{ alternatives: lc.suggested_alternatives, distinguishing: lc.suggested_distinguishing }} reviewDefault={{ type: 'release', indicator_id: lc.review_trigger_default.indicator_id }} />
-        </>
+        <Details summary="예시: 스스로 고쳐 써 보는 4단계">
+          <ol className="flex flex-col gap-2">
+            {ex.steps.map((s) => (
+              <li key={s.kind}>
+                <span className="font-semibold">{s.label}</span>: {s.text}
+              </li>
+            ))}
+          </ol>
+        </Details>
       )}
-      <Card>
-        <SaveBar draft={draft} clear={meta.clear} build={build} disabled={!pair} />
-      </Card>
+      <CaseAskCard build={buildBrief} revealed={revealed} />
     </>
   )
   return (

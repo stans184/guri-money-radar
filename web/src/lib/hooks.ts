@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { getDraft, putDraft, deleteDraft } from './db'
 import { loadUi, saveUi, peekUi } from './store'
 
 /** 가상 키보드 높이(visualViewport)를 CSS 변수 --kb 로 반영 */
@@ -47,80 +46,7 @@ export function isTwoColumn(width: number): boolean {
 }
 
 /** IndexedDB 에 즉시 보존되는 초안 상태. 화면 배치와 무관하게 이어 쓰기. */
-export function useDraft<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void, { loaded: boolean; savedAt: string | null; error: string | null; clear: () => Promise<void> }] {
-  const [value, setValue] = useState<T>(initial)
-  const [loaded, setLoaded] = useState(false)
-  const [savedAt, setSavedAt] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const latest = useRef(value)
-  const timer = useRef<number | null>(null)
-  const dirty = useRef(false)
-
-  useEffect(() => {
-    let alive = true
-    getDraft<T>(key)
-      .then((v) => {
-        if (!alive) return
-        if (v !== undefined) {
-          setValue(v)
-          latest.current = v
-        }
-        setLoaded(true)
-      })
-      .catch(() => alive && setLoaded(true))
-    return () => {
-      alive = false
-    }
-  }, [key])
-
-  const flush = useCallback(async () => {
-    if (!dirty.current) return
-    dirty.current = false
-    try {
-      await putDraft(key, latest.current)
-      setSavedAt(new Date().toISOString())
-      setError(null)
-    } catch (e) {
-      setError(String(e))
-      dirty.current = true
-    }
-  }, [key])
-
-  useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') void flush()
-    }
-    document.addEventListener('visibilitychange', onHide)
-    window.addEventListener('pagehide', onHide)
-    return () => {
-      document.removeEventListener('visibilitychange', onHide)
-      window.removeEventListener('pagehide', onHide)
-      void flush()
-    }
-  }, [flush])
-
-  const update = useCallback(
-    (v: T | ((p: T) => T)) => {
-      const next = typeof v === 'function' ? (v as (p: T) => T)(latest.current) : v
-      latest.current = next
-      setValue(next)
-      dirty.current = true
-      if (timer.current) window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => void flush(), 300)
-    },
-    [flush],
-  )
-
-  const clear = useCallback(async () => {
-    dirty.current = false
-    if (timer.current) window.clearTimeout(timer.current)
-    await deleteDraft(key)
-  }, [key])
-
-  return [value, update, { loaded, savedAt, error, clear }]
-}
-
-/** IndexedDB 에 보존되는 UI 상태 (지표·기간·선택일 등) */
+/** 이 기기 브라우저(localStorage)에 남기는 화면 설정 (기간·선택일 등) */
 export function usePersistentUi<T>(key: string, fallback: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => peekUi<T>(key) ?? fallback)
   useEffect(() => {

@@ -1,6 +1,6 @@
 // 공개 질문 링크로 열기: 해당 스냅샷이 보관 중이면 동일 시점으로, 만료면 사유 + 최신 자료 버튼 (AC-17)
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { DataGate } from '../components/Layout'
 import { Badge, Button, Card } from '../components/ui'
 import { getSnapshotSummary } from '../lib/data'
@@ -10,7 +10,6 @@ import { formatKst } from '../lib/format'
 import type { Summary } from '../lib/types'
 import CaseA from './CaseA'
 import CaseB from './CaseB'
-import { NoteView } from './NotePage'
 
 export default function SharedQuestionPage() {
   return (
@@ -69,12 +68,13 @@ function Shared() {
     <div className="rounded-[var(--radius-card)] border border-accent/40 bg-accent-soft p-3 text-sm">
       <span className="font-semibold">공유된 질문</span> — 기준 시각 {formatKst(s.decision_at)}
       {s.snapshot_id !== b.summary.snapshot_id ? ' (과거 스냅샷과 동일 시점으로 재현)' : ' (최신 스냅샷)'}
-      {expired && ' · 당시 자료 만료로 최신 자료 표시'}. 다른 사람의 메모는 링크에 담기지 않습니다.
+      {expired && ' · 당시 자료 만료로 최신 자료 표시'}. 링크에는 질문과 기준 시점만 담깁니다.
     </div>
   )
   if (lc) {
     const props = { lc, summary: s, decisionAt: s.decision_at, questionId: params.questionId, initialPeriod: params.period, sharedNotice: notice }
     return lc.id === 'case_b_semis_exports' ? <CaseB {...props} /> : <CaseA {...props} />
   }
-  return <NoteView indicatorId={iq!.indicator_id} questionId={iq!.id} summary={s} period={params.period} sharedNotice={notice} />
+  // 지표 질문 링크는 해당 지표 화면으로 (최신 자료 기준, 'AI로 더 알아보기'에서 같은 질문을 고를 수 있다)
+  return <Navigate to={`/explore/${iq!.indicator_id}`} replace />
 }
