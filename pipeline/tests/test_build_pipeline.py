@@ -153,3 +153,39 @@ def test_all_sources_failed_keeps_previous_state_and_outputs(tmp_path, monkeypat
     assert rc == 2
     assert (out / "latest.json").read_text(encoding="utf-8") == before_latest
     assert sorted(p.name for p in (state / "versions").glob("*.jsonl")) == before_state
+
+
+@pytest.mark.parametrize("file_id, row_id", [("retired", "retired"), ("dgs10", "hy_oas")])
+def test_public_state_rejects_unknown_or_misfiled_series(tmp_path, file_id, row_id):
+    from guri_pipeline.versions import Version, VersionStore
+
+    state = tmp_path / "state"
+    store = VersionStore(state)
+    t = "2099-01-14T07:30:00+09:00"
+    store.load(file_id).append(Version(
+        indicator_id=row_id, period_start="2099-01-01", observation_date="2099-01-01", value=1,
+        first_seen_at=t, available_at=t, vintage_id="test", source_ref="fixture",
+    ))
+    store.save_all()
+    assert run_fixture(state, tmp_path / "out", t) == 3
+    assert not (tmp_path / "out").exists()
+
+
+def test_fetch_errors_do_not_publish_request_credentials(tmp_path, monkeypatch, capsys):
+    secret = "synthetic-key-for-test"
+    monkeypatch.setenv("FRED_API_KEY", secret)
+
+    def fail(*args, **kwargs):
+        raise build.fred.FetchError(f"Request failed at https://example.org/?api_key={secret}")
+
+    monkeypatch.setattr(build.fred, "fetch_alfred_vintages", fail)
+    monkeypatch.setattr(build.fred, "fetch_fred_api", fail)
+    monkeypatch.setattr(build.cftc, "fetch_contract", fail)
+    state, out = tmp_path / "state", tmp_path / "data"
+    assert build.main(["--state-in", str(state), "--out", str(out), "--now", "2099-01-14T07:30:00+09:00"]) == 0
+    summary = load(out, load(out, "latest.json")["summary"])
+    assert summary["pipeline"]["fetch_results"]["dgs10"]["error_kind"] == "fetch_failed"
+    logs = capsys.readouterr()
+    assert secret not in json.dumps(summary)
+    assert secret not in (state / "runs.jsonl").read_text()
+    assert secret not in logs.out + logs.err

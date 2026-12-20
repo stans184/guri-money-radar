@@ -59,6 +59,24 @@ def test_ac01_repository_public_files_have_no_restricted_values():
     assert verify_public_tree(ROOT / "data", CATALOG) == []
 
 
+@pytest.mark.parametrize("payload", [
+    {"indicator_id": "vix", "from_value": 11, "to_value": 12},
+    {"indicator_id": "hy_oas", "revisions": [{"old_value": 4, "new_value": 5}]},
+    {"id": "sp500", "recent": [["2099-01-01", 12]]},
+    {"id": "vix", "rows": [["2099-01-01", 12, "2099-01-02T00:00:00Z", 0]]},
+    {"build_mode": "local", "series_ids": []},
+])
+def test_ac01_rejects_restricted_diffs_history_and_local_snapshots(tmp_path, payload):
+    (tmp_path / "summary.json").write_text(json.dumps(payload))
+    assert verify_public_tree(tmp_path, CATALOG)
+
+
+def test_ac01_series_must_be_in_the_public_catalog(tmp_path):
+    (tmp_path / "series").mkdir()
+    (tmp_path / "series" / "retired.json").write_text('{"indicator_id":"retired","rows":[1]}')
+    assert verify_public_tree(tmp_path, CATALOG)
+
+
 # ---------------------------------------------------------------- AC-02
 def test_ac02_three_year_history_yields_null_5y_percentile():
     end = date(2099, 1, 14)

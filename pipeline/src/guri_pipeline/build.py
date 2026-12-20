@@ -13,13 +13,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import RULE_VERSION, SCHEMA_VERSION, compute, fixtures, snapshot
-from .allowlist import assert_public_tree, is_publishable, public_catalog, restricted_ids
+from .allowlist import assert_public_tree, is_publishable, public_catalog, public_ids
 from .fetchers import cftc, fred
 from .fetchers.curated import load_kr_semis, load_watchlist, monthly_incoming
 from .status import estimated_release_for_observation
@@ -29,6 +30,12 @@ from .versions import IncomingObservation, Version, VersionStore, dump_json, dum
 REPO = Path(__file__).resolve().parents[3]
 FETCH_HISTORY_YEARS = {"daily": 6.5, "weekly": 15.5, "monthly": 30, "quarterly": 30}
 BACKFILL_MARGIN = timedelta(hours=2)
+
+
+def _fetch_error_label(error: Exception) -> str:
+    """오류 원문에 요청 URL·인증키가 들어갈 수 있으므로 유형과 HTTP 상태만 기록한다."""
+    status = re.match(r"HTTP (\d{3})\b", str(error))
+    return f"{type(error).__name__}: HTTP {status[1]}" if status else type(error).__name__
 
 
 def load_reference(root: Path) -> tuple[dict, dict, dict]:
@@ -101,7 +108,7 @@ def fetch_all(ctx: snapshot.BuildContext, now: datetime, api_key: str | None) ->
                         try:
                             res = fred.fetch_alfred_vintages(client, f["series_id"], start, api_key, ind.get("release", {}), keep_all_from)
                         except fred.FetchError as e:
-                            ctx.validation_warnings.append(f"{iid}: ALFRED vintage backfill unavailable ({e}); using latest vintage with estimated lags")
+                            ctx.validation_warnings.append(f"{iid}: ALFRED vintage backfill unavailable ({_fetch_error_label(e)}); using latest vintage with estimated lags")
                     if res is None:
                         res = fred.fetch_fred_api(client, f["series_id"], start, api_key) if api_key else fred.fetch_fredgraph_csv(client, f["series_id"], start)
                         if ctx.store.is_empty(iid):
@@ -110,7 +117,7 @@ def fetch_all(ctx: snapshot.BuildContext, now: datetime, api_key: str | None) ->
                 results[iid] = obs
                 ctx.fetch_results[iid] = {"ok": True, "mode": mode, "source_ref": ref, "count": len(obs)}
             except Exception as e:  # noqa: BLE001 - 지표별 실패는 격리하고 마지막 정상 자료 유지
-                ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": f"{type(e).__name__}: {str(e)[:200]}"}
+                ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": _fetch_error_label(e)}
     finally:
         if client is not None:
             client.close()
@@ -139,7 +146,7 @@ def fetch_cftc(ctx, ind: dict, now: datetime, results: dict, client, cot_cache: 
         results[iid] = obs
         ctx.fetch_results[iid] = {"ok": True, "mode": mode, "source_ref": ref, "count": len(obs)}
     except Exception as e:  # noqa: BLE001 - 지표별 실패 격리
-        ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": f"{type(e).__name__}: {str(e)[:200]}"}
+        ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": _fetch_error_label(e)}
 
 
 def fetch_local(ctx: snapshot.BuildContext, now: datetime, results: dict[str, list[IncomingObservation]]) -> None:
@@ -179,7 +186,7 @@ def fetch_local(ctx: snapshot.BuildContext, now: datetime, results: dict[str, li
                 results[iid] = obs
                 ctx.fetch_results[iid] = {"ok": True, "mode": "data_go_kr", "source_ref": f"data.go.kr:Itemtrade:{f['hs']}", "count": len(obs)}
         except Exception as e:  # noqa: BLE001
-            ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": f"{type(e).__name__}: {str(e)[:200]}"}
+            ctx.fetch_results[iid] = {"ok": False, "error_kind": "fetch_failed", "error": _fetch_error_label(e)}
 
 
 def consistency_checks(ctx: snapshot.BuildContext, incoming: dict[str, list[IncomingObservation]]) -> None:
@@ -350,10 +357,10 @@ def run(args: argparse.Namespace) -> int:
 
     # 공개 저장소에 남는 state 에도 제한 자료 수치가 없어야 한다 (SPECSHEET §4.3)
     if args.mode != "local":
-        restricted = restricted_ids(catalog)
-        leaked = {i for i in store.indicator_ids() if i in restricted and store.load(i)}
+        allowed = public_ids(catalog)
+        leaked = {i for i in store.indicator_ids() if i not in allowed or any(v.indicator_id != i for v in store.load(i))}
         if leaked:
-            print(f"[guri] restricted series in public state: {sorted(leaked)}", file=sys.stderr)
+            print(f"[guri] unapproved or mismatched series in public state: {sorted(leaked)}", file=sys.stderr)
             return 3
 
     # 3) 스냅샷 생성 (decision_at = 게시 기준 시각)

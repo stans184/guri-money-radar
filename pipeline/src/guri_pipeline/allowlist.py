@@ -59,6 +59,15 @@ VALUE_KEYS = frozenset(
         "values",
         "current_value",
         "prev_value",
+        "from_value",
+        "to_value",
+        "old_value",
+        "new_value",
+        "revisions",
+        "revisions_recent",
+        "recent",
+        "rows",
+        "windows",
         "delta",
         "delta_bp",
         "comparisons",
@@ -125,6 +134,10 @@ def is_publishable(ind: dict) -> bool:
     return ind.get("publication_policy") == "public_series" and not ind.get("fetch", {}).get("local_only", False)
 
 
+def public_ids(catalog: dict) -> set[str]:
+    return {ind["id"] for ind in catalog["indicators"] if is_publishable(ind)}
+
+
 def restricted_ids(catalog: dict) -> set[str]:
     out = set()
     for ind in catalog["indicators"]:
@@ -157,19 +170,26 @@ def _walk(obj: Any, path: str, restricted: set[str], violations: list[str]) -> N
 def verify_public_tree(root: Path, catalog: dict) -> list[str]:
     """공개 산출물 전체를 검사한다. 위반이 있으면 목록을 반환한다 (빌드 실패 처리)."""
     restricted = restricted_ids(catalog)
+    allowed = public_ids(catalog)
     violations: list[str] = []
     root = Path(root)
     for p in sorted(root.rglob("*.json")):
         rel = str(p.relative_to(root))
-        stem = p.name.split(".")[0]
-        if p.parent.name == "series" and stem in restricted:
-            violations.append(f"{rel}: series file for restricted indicator")
+        if p.parent.name == "series" and p.stem not in allowed:
+            violations.append(f"{rel}: series file not on public allowlist")
             continue
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
         except json.JSONDecodeError as e:  # pragma: no cover
             violations.append(f"{rel}: invalid json ({e})")
             continue
+        if isinstance(data, dict):
+            if data.get("build_mode") == "local":
+                violations.append(f"{rel}: local snapshot")
+            if p.parent.name == "series" and data.get("indicator_id") != p.stem:
+                violations.append(f"{rel}: series id mismatch")
+            if any(iid not in allowed for iid in data.get("series_ids", [])):
+                violations.append(f"{rel}: unapproved series id")
         _walk(data, rel, restricted, violations)
     return violations
 
