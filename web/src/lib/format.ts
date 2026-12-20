@@ -53,6 +53,8 @@ export function deltaDecimals(diffUnit: string, fallback = 2): number {
   if (diffUnit === 'bp') return 0
   if (diffUnit === '%' || diffUnit === '%p') return 1
   if (diffUnit === 'pt') return 3
+  // 셀 수 있는 단위·정수로 발표되는 금액은 소수점 없이
+  if (['건', '계약', '명', '점', '백만 달러'].includes(diffUnit)) return 0
   return fallback
 }
 
