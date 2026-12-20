@@ -16,6 +16,8 @@ import os
 import re
 import shutil
 import sys
+import tempfile
+from contextlib import ExitStack
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -292,7 +294,44 @@ def _load_json(p: Path) -> dict | None:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
+def _stage(stack: ExitStack, target: Path) -> Path:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    base = stack.enter_context(tempfile.TemporaryDirectory(dir=target.parent, prefix=f".{target.name}."))
+    staging = Path(base) / "new"
+    staging.mkdir()
+    return staging
+
+
+def _publish(replacements: list[tuple[Path, Path]]) -> None:
+    """두 디렉터리를 모두 준비한 뒤 교체한다. 교체 중 예외가 나면 역순으로 복구한다."""
+    def restore(backup: Path, target: Path) -> None:
+        previous = backup / "previous"
+        if previous.exists():
+            previous.rename(target)
+        backup.rmdir()
+
+    backups: list[Path] = []
+    with ExitStack() as rollback:
+        for staged, target in replacements:
+            if target.exists():
+                # 복구 자체가 실패해도 백업을 자동 정리하지 않는다.
+                backup = Path(tempfile.mkdtemp(dir=target.parent, prefix=f".{target.name}.backup."))
+                backups.append(backup)
+                rollback.callback(restore, backup, target)
+                target.rename(backup / "previous")
+            staged.rename(target)
+            rollback.callback(target.rename, staged)
+        rollback.pop_all()
+    for backup in backups:
+        shutil.rmtree(backup, ignore_errors=True)
+
+
 def run(args: argparse.Namespace) -> int:
+    with ExitStack() as staging:
+        return _build(args, staging)
+
+
+def _build(args: argparse.Namespace, staging: ExitStack) -> int:
     root = Path(args.repo or REPO)
     local = args.mode == "local"
     state_in = Path(args.state_in or (root / "local_state/state" if local else "state"))
@@ -304,6 +343,9 @@ def run(args: argparse.Namespace) -> int:
         if out.resolve().is_relative_to(state_path) or state_path.is_relative_to(out.resolve()):
             print("[guri] state and output directories must be separate", file=sys.stderr)
             return 4
+    if target.resolve() in state_in.resolve().parents or state_in.resolve() in target.resolve().parents:
+        print("[guri] state directories must be identical or disjoint", file=sys.stderr)
+        return 4
     if local:
         if not is_local_output(out) or not is_local_output(target):
             print("[guri] local outputs must be subdirectories of local_state/", file=sys.stderr)
@@ -314,7 +356,12 @@ def run(args: argparse.Namespace) -> int:
     started = parse_dt(args.now) if args.now else now_utc()
     scheduled_at = parse_dt(args.scheduled_at) if args.scheduled_at else started
     store = VersionStore(state_in)
-    for iid in [x.strip() for x in (args.reset_backfill or "").split(",") if x.strip()]:
+    reset_ids = {x.strip() for x in (args.reset_backfill or "").split(",") if x.strip()}
+    known_ids = {ind["id"] for ind in catalog["indicators"]} if local else public_ids(catalog)
+    if not reset_ids <= known_ids:
+        print("[guri] unknown or unavailable backfill id", file=sys.stderr)
+        return 4
+    for iid in sorted(reset_ids):
         try:
             n = store.reset_backfill(iid)
             print(f"[guri] reset backfill for {iid}: removed {n} backfill-only versions (will re-backfill)")
@@ -352,6 +399,11 @@ def run(args: argparse.Namespace) -> int:
     ingest_curated(ctx, validated_at)
     compute_derived(ctx, validated_at)
 
+    for iid in sorted(reset_ids):
+        if not ctx.fetch_results.get(iid, {}).get("ok") or not store.as_of(iid, validated_at):
+            print(f"[guri] re-backfill failed for {iid}; keeping prior state and outputs", file=sys.stderr)
+            return 4
+
     # 공개 저장소에 남는 state 에도 제한 자료 수치가 없어야 한다 (SPECSHEET §4.3)
     if args.mode != "local":
         allowed = public_ids(catalog)
@@ -367,10 +419,7 @@ def run(args: argparse.Namespace) -> int:
     sid = summary["snapshot_id"]
 
     # 4) 공개 산출물 (임시 폴더에 생성 후 검증 통과 시 교체)
-    tmp_out = out.parent / (out.name + ".next")
-    if tmp_out.exists():
-        shutil.rmtree(tmp_out)
-    tmp_out.mkdir(parents=True)
+    tmp_out = _stage(staging, out)
     for iid in summary["series_ids"]:
         dump_json(tmp_out / "series" / f"{iid}.json", snapshot.build_series_file(ctx, ctx.indicator(iid), decision_at, sid))
 
@@ -414,16 +463,8 @@ def run(args: argparse.Namespace) -> int:
     if args.mode != "local":
         assert_public_tree(tmp_out, catalog)
 
-    # 6) 공개 산출물 원자적 교체
-    if out.exists():
-        shutil.rmtree(out)
-    tmp_out.rename(out)
-
-    # 7) 영속 state 원자적 교체
-    tmp_state = target.parent / (target.name + ".next")
-    if tmp_state.exists():
-        shutil.rmtree(tmp_state)
-    tmp_state.mkdir(parents=True)
+    # 6) 영속 state 준비 중에는 기존 배포 자료를 건드리지 않는다.
+    tmp_state = _stage(staging, target)
     store.save_all(tmp_state)
     for k, s in summaries.items():
         dump_json(tmp_state / "snapshots" / k / "summary.json", s)
@@ -438,17 +479,8 @@ def run(args: argparse.Namespace) -> int:
     )
     lines = (runs.splitlines() + [run_line])[-500:]
     (tmp_state / "runs.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    if target.exists() and target.resolve() == state_in.resolve():
-        backup = target.parent / (target.name + ".prev")
-        if backup.exists():
-            shutil.rmtree(backup)
-        target.rename(backup)
-        tmp_state.rename(target)
-        shutil.rmtree(backup)
-    else:
-        if target.exists():
-            shutil.rmtree(target)
-        tmp_state.rename(target)
+    # 7) 일치하는 자료와 이력을 함께 게시
+    _publish([(tmp_out, out), (tmp_state, target)])
 
     ok = sum(1 for r in ctx.fetch_results.values() if r.get("ok"))
     print(f"[guri] snapshot={sid} decision_at={summary['decision_at']} indicators_ok={ok}/{len(ctx.fetch_results)}")

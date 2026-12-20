@@ -189,3 +189,44 @@ def test_fetch_errors_do_not_publish_request_credentials(tmp_path, monkeypatch, 
     assert secret not in json.dumps(summary)
     assert secret not in (state / "runs.jsonl").read_text()
     assert secret not in logs.out + logs.err
+
+
+@pytest.mark.parametrize("failure", ["save", "replace", "reset"])
+def test_failed_state_publication_keeps_matching_previous_outputs(tmp_path, monkeypatch, failure):
+    state, out = tmp_path / "state", tmp_path / "out"
+    assert run_fixture(state, out, "2099-01-14T07:30:00+09:00") == 0
+    before = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    when = "2099-01-15T07:30:00+09:00"
+    if failure == "reset":
+        fetch = build.fixtures.fetch_fixture
+
+        def partial_failure(ind, *args):
+            if ind["id"] == "dgs10":
+                raise RuntimeError("source unavailable")
+            return fetch(ind, *args)
+
+        monkeypatch.setattr(build.fixtures, "fetch_fixture", partial_failure)
+        assert build.main(["--mode", "fixture", "--state-in", str(state), "--out", str(out),
+                           "--now", when, "--reset-backfill", "dgs10"]) != 0
+    else:
+        if failure == "save":
+            def no_space(*args):
+                raise OSError("disk full")
+
+            monkeypatch.setattr(build.VersionStore, "save_all", no_space)
+        else:
+            rename = Path.rename
+            failed = False
+
+            def fail_once(self, target):
+                nonlocal failed
+                if not failed and target == state:
+                    failed = True
+                    raise OSError("state replacement failed")
+                return rename(self, target)
+
+            monkeypatch.setattr(Path, "rename", fail_once)
+        with pytest.raises(OSError):
+            run_fixture(state, out, when)
+    assert {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+    assert set(tmp_path.iterdir()) == {state, out}
