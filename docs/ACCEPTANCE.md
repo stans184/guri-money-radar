@@ -3,25 +3,27 @@
 자동 테스트는 CI(`collect_and_validate`: pytest, `build_public_pwa`: vitest)에서 매 실행마다 돈다.
 실기기 항목은 [DEVICE_TEST_LOG.md](DEVICE_TEST_LOG.md)에 모델·OS·브라우저·실행 모드와 함께 기록한다.
 
+> **방향 변경 반영 (2026-12):** 앱 내 일지·가설·복기·백업 저장을 종료하고 **‘AI로 더 알아보기’**(화면 문맥을 각자 쓰는 AI 앱으로 복사)로 전환했다. 이에 따라 기록·백업 전용 기준(AC-12/13/19)은 새 구조에 맞게 대체·이관되었다.
+
 | ID | 구현 위치 | 자동 검증 | 비고 |
 | :---: | :--- | :--- | :--- |
-| AC-01 | `pipeline/.../allowlist.py`(허용 키로 신규 생성·전체 트리 검사), `verify_public.py`, 빌드 내 `assert_public_tree`, 워크플로 2회 검사 | `test_ac01_*`, `test_public_tree_has_no_restricted_values` | 공개 state 에도 제한 시리즈 저장 거부 (`build.py`) |
-| AC-02 | `compute.percentiles` (`history_window_years`) | `test_ac02_*` | `pct_5y = null` + 사유, `pct_3y` + `n` |
+| AC-01 | `pipeline/.../allowlist.py`(허용 키로 신규 생성·전체 트리 검사), `verify_public.py`, 빌드 내 `assert_public_tree`, 워크플로 2회 검사 | `test_ac01_*`, `test_public_tree_has_no_restricted_values`, `aiBrief.test.ts` | 공개 state 및 AI 복사 글에도 제한 수치 미포함 |
+| AC-02 | `compute.percentiles` (`history_window_years`) | `test_ac02_*`, `aiBrief.test.ts` | `pct_5y = null` + 사유, `pct_3y` + `n` |
 | AC-03 | `versions.select_as_of`, append-only 시계열 파일, 웹 `selectAsOf` | `test_ac03_*`, `compute.test.ts` | 오전 스냅샷 재생성 시 값 불변 |
 | AC-04 | `compute.delta_bp` / 웹 `delta` | `test_ac04_*`, `compute.test.ts` | |
 | AC-05 | `compute.zscore` (현재 제외, σ=0·표본 부족 시 null) | `test_ac05_*`, `test_velocity_*` | |
-| AC-06 | `compute.breadth_from_counts`, 로컬 `fetchers/local.py` | `test_ac06_*`, `test_breadth_on_counts_only_eligible_symbols` | 상회 비율과 관측 가능 비율 병기 |
+| AC-06 | `compute.breadth_from_counts`, 로컬 `fetchers/local.py` | `test_ac06_*`, `test_breadth_on_*` | 상회 비율과 관측 가능 비율 병기 |
 | AC-07 | `status.apply_alert_safety`, 오늘 탭 동반 악화 점검 | `test_ac07_*` | 판단 보류 + 이전 유효 판정 |
-| AC-08 | `compute.compare_partial_exports`, 지표 상세 `PartialView` | `test_ac08_*` | 1~10일·1~20일 비합산 |
-| AC-09 | `compute.capex_achievement`, `filings/sec.py` | `test_ac09_*`, `test_sec_*` | 기준 불일치 시 null + 사유 |
+| AC-08 | `compute.compare_partial_exports`, 지표 상세 `PartialView`, 탐색 탭 | `test_ac08_*` | 1~10일·1~20일 비합산 |
+| AC-09 | `compute.capex_achievement`, `filings/sec.py`, `filings/dart.py` | `test_ac09_*`, `test_sec_*`, `test_dart_*` | 기준 불일치 시 null + 사유 |
 | AC-10 | `research/split.py` | `test_ac10_purging_*` | 결과 구간이 평가 구간에 걸친 표본 제외 |
-| AC-11 | 일지 `FactBlock`(🔒 자동 첨부) / `ThoughtBlock`(✎ 내 추론), 지표 상세 ‘계산 확인’ | 브라우저 점검 | 단위·비교일·출처 열람 |
-| AC-12 | `HypothesesEditor` 판단 상태 ‘판단 보류’ + 부족한 자료 | `journal.test.ts` | 상승·하락 선택 칸 없음 |
-| AC-13 | `detectChanges`(정정 vs 신규 발표), 복기 화면 당시 값/정정치 표 | `journal.test.ts` | 당시 값·최초 해석 보존 |
-| AC-14 | 키보드 inset(`--kb`), 안전 영역, 초안 IndexedDB 즉시 저장 | 실기기 | |
-| AC-15 | 콘텐츠 폭 720px 2열 전환(container query), ResizeObserver 차트, UI 상태 영속 | 실기기 | |
-| AC-16 | 320px 레이아웃, 차트 ‘표 보기’ | 브라우저 점검(320px 가로 스크롤 없음) + 실기기 | |
-| AC-17 | `lib/share.ts`, `SharedQuestion` (보관 만료 시 사유 + 최신 자료 버튼) | `share.test.ts` | 개인 메모 미포함 |
-| AC-18 | 데이터 캐시 원자적 전환·마지막 정상 포인터, 사용자 확인형 SW 업데이트, 작성 중 자료 전환 보류 | 실기기 | |
-| AC-19 | `lib/backup.ts` (체크섬·단일 트랜잭션·멱등 병합) | `backup.test.ts` | 손상 파일은 기존 기록 불변 |
+| AC-11 | 지표 상세 ‘쉽게 보기 / 계산 확인’ · ‘왜 봐야 하나’ · 도움말, `aiBrief.ts` | `aiBrief.test.ts` + 브라우저 점검 | 단위·비교일·출처·한계 열람 및 AI 복사 |
+| AC-12 | *(대체)* 사례 A/B ‘먼저 생각해 보기’ + ‘수량 없이 말할 수 있는 결론’ + AI 요청 조건(원인 단정·매매 추천 금지) | `aiBrief.test.ts` | 강제 상승·하락 선택 없음 |
+| AC-13 | *(대체)* 지표 도움말 `RevisionHistory` 및 오늘 탭 신규 발표·정정 구분, 실험실 `BlindReplay` 정정 목록 | `test_weekly_release_and_revision_detected`, `compute.test.ts` | 정정 전·후 값 보존 |
+| AC-14 | iPhone Safari 탭·홈 화면 웹앱, 안전 영역·시트·AI 복사 | 실기기 | |
+| AC-15 | 콘텐츠 폭 720px 2열 전환(container query), `ResizeObserver` 차트, `localStorage` 화면 설정 영속 | 실기기 | |
+| AC-16 | 320px 레이아웃, 차트 ‘표 보기’, 큰 글자 단위·부호 보존 | 브라우저 점검 + 실기기 | |
+| AC-17 | `lib/share.ts`, `SharedQuestion`, `CaseA`/`IndicatorPage` 링크 기간 우선 적용 | `share.test.ts` | 개인 메모 미포함 |
+| AC-18 | 데이터 캐시 원자적 전환·마지막 정상 포인터, 앱 셸 일관 SW(`sw-template.js`), 사용자 확인형 업데이트 | 실기기 | 오프라인 열람·강제 새로고침 방지 |
+| AC-19 | *(대체)* `lib/legacy.ts` + 설정 ‘이전 버전 기록’ 1회 내보내기·삭제 (부재 시 DB 미생성) | `legacy.test.ts` | 신규 백업 기능 종료 |
 | AC-20 | Vite base·manifest id/scope·SW scope `/guri-money-radar/`, `gmr-app-*` 캐시만 정리 | 워크플로 배포 트리 검사 + 실기기 | |

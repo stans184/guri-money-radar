@@ -45,7 +45,6 @@ export function isTwoColumn(width: number): boolean {
   return width >= TWO_COL_MIN && (width - 24) / 2 >= COL_MIN
 }
 
-/** IndexedDB 에 즉시 보존되는 초안 상태. 화면 배치와 무관하게 이어 쓰기. */
 /** 이 기기 브라우저(localStorage)에 남기는 화면 설정 (기간·선택일 등) */
 export function usePersistentUi<T>(key: string, fallback: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => peekUi<T>(key) ?? fallback)

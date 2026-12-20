@@ -7,9 +7,6 @@ export interface AppState {
   bundle: DataBundle | null
   syncState: ClientSyncState | 'loading'
   error: string | null
-  /** 보관 중인 새 스냅샷 (자동 전환 보류 시) */
-  pending: DataBundle | null
-  holdSwitch: number
   lastCheckedAt: string | null
   swUpdateReady: boolean
 }
@@ -18,8 +15,6 @@ let state: AppState = {
   bundle: null,
   syncState: 'loading',
   error: null,
-  pending: null,
-  holdSwitch: 0,
   lastCheckedAt: null,
   swUpdateReady: false,
 }
@@ -47,7 +42,7 @@ export function useApp(): AppState {
 
 let inflight: Promise<void> | null = null
 
-/** 앱 시작·포그라운드 복귀·재연결 시 호출. 작성 중 화면은 강제로 바꾸지 않는다. */
+/** 앱 시작·포그라운드 복귀·재연결 시 호출 */
 export function refresh(): Promise<void> {
   if (inflight) return inflight
   inflight = (async () => {
@@ -56,10 +51,8 @@ export function refresh(): Promise<void> {
     if ('latest' in r) {
       const current = state.bundle
       const isNew = !current || current.summary.snapshot_id !== r.summary.snapshot_id
-      if (current && isNew && state.holdSwitch > 0 && r.syncState === 'online_fresh') {
-        set({ pending: r, syncState: r.syncState, error: r.error ?? null, lastCheckedAt: checked })
-      } else if (isNew || !current) {
-        set({ bundle: r, pending: null, syncState: r.syncState, error: r.error ?? null, lastCheckedAt: checked })
+      if (isNew || !current) {
+        set({ bundle: r, syncState: r.syncState, error: r.error ?? null, lastCheckedAt: checked })
       } else {
         set({ syncState: r.syncState, error: r.error ?? null, lastCheckedAt: checked, bundle: { ...current, syncState: r.syncState } })
       }
@@ -76,16 +69,6 @@ export function refresh(): Promise<void> {
     inflight = null
   })
   return inflight
-}
-
-export function applyPending(): void {
-  if (state.pending) set({ bundle: state.pending, pending: null })
-}
-
-/** 초안 작성 화면이 열려 있는 동안 데이터 자동 전환 보류 */
-export function holdDataSwitch(): () => void {
-  set({ holdSwitch: state.holdSwitch + 1 })
-  return () => set({ holdSwitch: Math.max(0, state.holdSwitch - 1) })
 }
 
 export function setSwUpdateReady(v: boolean): void {

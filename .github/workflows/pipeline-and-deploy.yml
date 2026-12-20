@@ -177,7 +177,7 @@ jobs:
         working-directory: web
         run: npm ci
 
-      - name: Unit tests (AC-03/04/13/17/19)
+      - name: Unit tests (compute · aiBrief · share · lab · legacy)
         working-directory: web
         run: npm test
 

@@ -355,7 +355,7 @@ function ConditionLab() {
       )}
       {runs.length > 0 && (
         <Card>
-          <SectionTitle>실험 기록 (이 기기)</SectionTitle>
+          <SectionTitle>실험 기록 (현재 화면)</SectionTitle>
           <ul className="flex flex-col gap-1 text-sm">
             {runs.map((r) => (
               <li key={r.key + r.registered_at} className="flex flex-wrap items-center gap-2">

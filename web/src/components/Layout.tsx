@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router'
-import { applyPending, useApp } from '../lib/store'
+import { useApp } from '../lib/store'
 import { formatKst } from '../lib/format'
 import { useKeyboardInset } from '../lib/hooks'
 import { SYNC_LABEL } from '../lib/status'
@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <NavTitleContext.Provider value={setCompactTitle}>
       <div className="mx-auto flex min-h-dvh w-full max-w-[1200px] flex-col">
-        <header className={cx('safe-top material-bar sticky top-0 z-30', (compactTitle || app.pending || app.swUpdateReady) && 'hairline-b')}>
+        <header className={cx('safe-top material-bar sticky top-0 z-30', (compactTitle || app.swUpdateReady) && 'hairline-b')}>
           <div className="safe-x flex h-[var(--top-h)] items-center gap-1">
             <div className="flex shrink-0 items-center">
               {isRoot ? (
@@ -62,14 +62,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             </div>
           </div>
-          {app.pending && (
-            <div className="hairline-t flex flex-wrap items-center justify-between gap-2 bg-accent-soft/80 px-4 py-2 text-sm">
-              <span>새 공개 자료(기준 {formatKst(app.pending.summary.decision_at)})가 도착했습니다.</span>
-              <Button kind="primary" onClick={applyPending}>
-                최신 자료로 전환
-              </Button>
-            </div>
-          )}
           {app.swUpdateReady && <UpdateBanner />}
         </header>
 

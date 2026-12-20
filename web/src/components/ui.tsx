@@ -130,47 +130,6 @@ export function Segmented<T extends string>({
   )
 }
 
-export function TextArea({
-  label,
-  value,
-  onChange,
-  placeholder,
-  hint,
-  rows = 2,
-  disabled,
-  autoFocus,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  placeholder?: string
-  hint?: ReactNode
-  rows?: number
-  disabled?: boolean
-  autoFocus?: boolean
-}) {
-  const id = useId()
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[0.8125rem] font-semibold text-muted">
-        {label}
-      </label>
-      <textarea
-        id={id}
-        value={value}
-        rows={rows}
-        disabled={disabled}
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-h-11 w-full rounded-xl border border-transparent bg-raised px-3.5 py-2.5 text-base leading-relaxed text-ink placeholder:text-muted/80 focus:border-accent/60 disabled:opacity-70"
-        enterKeyHint="done"
-      />
-      {hint && <div className="text-xs text-muted">{hint}</div>}
-    </div>
-  )
-}
-
 export function TextInput({ label, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) {
   const id = useId()
   return (
@@ -402,8 +361,4 @@ export function useToast(): [ReactNode, (msg: string, tone?: 'ok' | 'danger') =>
     </div>
   ) : null
   return [node, (text, tone = 'ok') => setMsg({ text, tone })]
-}
-
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty-box rounded-[var(--radius-card)] px-5 py-7 text-center text-sm leading-relaxed text-muted">{children}</div>
 }

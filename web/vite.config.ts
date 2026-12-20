@@ -13,7 +13,7 @@ export const BASE = '/guri-money-radar/'
  * - 빌드 산출 자산 목록을 precache 로 주입한다 (앱 파일 캐시: gmr-app-<hash>).
  * - 공개 데이터(data/)는 서비스 워커가 다루지 않는다: 페이지가 Cache API(gmr-data-v1)로
  *   요약·상세를 함께 검증한 뒤 원자적으로 전환한다.
- * - 개인 일지(IndexedDB)는 어떤 캐시 정리에도 포함되지 않는다.
+ * - 이전 버전 IndexedDB(gmr-journal) 및 localStorage 설정은 어떤 캐시 정리에도 포함되지 않는다.
  */
 function serviceWorker(): Plugin {
   return {
