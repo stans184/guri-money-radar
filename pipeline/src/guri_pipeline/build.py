@@ -217,6 +217,8 @@ def ingest_curated(ctx: snapshot.BuildContext, now: datetime) -> None:
     if ctx.kr_semis is None or ctx.mode == "fixture":
         return  # 픽스처 빌드는 가상 수치만 사용
     iid = ctx.kr_semis.monthly.indicator_id
+    if not ctx.visible(ctx.indicator(iid)):
+        return
     obs = [o for o in monthly_incoming(ctx.kr_semis.monthly) if parse_dt(o.available_at) <= now]
     r = ctx.store.append(iid, obs, run_at=now, validated_at=now, source_ref="data/curated_public/kr_semis_exports.json")
     ctx.fetch_results[iid] = {"ok": True, "mode": "curated_public", "count": len(obs), "added": r.added, "revisions": r.revisions}

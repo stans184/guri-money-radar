@@ -94,6 +94,8 @@ def _pick(src: dict, keys: Iterable[str]) -> dict:
 
 def public_catalog_entry(ind: dict) -> dict:
     entry = _pick(ind, PUBLIC_META_KEYS)
+    if not is_publishable(ind):
+        entry["publication_policy"] = "link_only"
     entry["source"] = _pick(ind.get("source", {}), SOURCE_KEYS)
     entry["release"] = _pick(ind.get("release", {}), RELEASE_KEYS)
     return entry
@@ -131,7 +133,16 @@ def link_only_card(ind: dict, schedule_state: str = "on_schedule", extra: dict |
 
 
 def is_publishable(ind: dict) -> bool:
-    return ind.get("publication_policy") == "public_series" and not ind.get("fetch", {}).get("local_only", False)
+    fetch = ind.get("fetch", {})
+    scope = ind.get("publication_scope", {})
+    # 공개 카드에는 변화량과 차트가 함께 실린다. 직접 계산한 지표만 원값 공개가 필요 없다.
+    return (
+        ind.get("publication_policy") == "public_series"
+        and not fetch.get("local_only")
+        and scope.get("derived") is True
+        and scope.get("chart") is True
+        and (fetch.get("kind") == "derived" or scope.get("raw") is True)
+    )
 
 
 def public_ids(catalog: dict) -> set[str]:

@@ -12,6 +12,7 @@ from guri_pipeline import compute, status
 from guri_pipeline.allowlist import (
     AllowlistViolation,
     assert_public_tree,
+    is_publishable,
     link_only_card,
     public_catalog,
     verify_public_tree,
@@ -75,6 +76,15 @@ def test_ac01_series_must_be_in_the_public_catalog(tmp_path):
     (tmp_path / "series").mkdir()
     (tmp_path / "series" / "retired.json").write_text('{"indicator_id":"retired","rows":[1]}')
     assert verify_public_tree(tmp_path, CATALOG)
+
+
+@pytest.mark.parametrize("scope", ["raw", "derived", "chart"])
+def test_ac01_public_series_must_allow_every_output_used_by_data_cards(scope):
+    rate = ind("dgs10")
+    limited = {**rate, "publication_scope": {**rate["publication_scope"], scope: False}}
+    assert not is_publishable(limited)
+    # 직접 계산한 금리차는 원시 시계열을 별도로 공개하지 않는다.
+    assert is_publishable(ind("t10y2y"))
 
 
 # ---------------------------------------------------------------- AC-02

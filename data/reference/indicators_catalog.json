@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0",
-  "rule_version": "2.0.0",
+  "rule_version": "2.0.1",
   "checked_at": "2026-12-20",
   "notes": [
     "이 파일은 지표 정의의 단일 진실 공급원(Single Source of Truth)이다. 파이프라인 검증 코드와 웹 화면이 같은 산식·단위·권리·해석 정의를 읽는다.",
