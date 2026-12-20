@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { additiveDecomposition, delta, periodChange, selectAsOf } from '../compute'
+import { formatKst } from '../format'
 import type { SeriesRow } from '../types'
 
 describe('client compute rules', () => {
@@ -50,5 +51,9 @@ describe('client compute rules', () => {
     const pc = periodChange(pts, '1m', '억 달러', '%')!
     expect(pc.startDate).toBe('2026-10-31')
     expect(pc.delta).toBeCloseTo(11.5637, 3)
+  })
+
+  it('formats KST midnight as 00:xx rather than 24:xx', () => {
+    expect(formatKst('2026-12-20T00:15:00+09:00')).toBe('2026-12-20 00:15 KST')
   })
 })

@@ -61,13 +61,27 @@ export default function LineChart({
   const el = useRef<HTMLDivElement>(null)
   const chart = useRef<echarts.ECharts | null>(null)
   const [view, setView] = useState<'chart' | 'table'>('chart')
+  const [themeTick, setThemeTick] = useState(0)
   const visible = useMemo(
     () => series.map((s) => ({ ...s, points: hideAfter ? s.points.filter((p) => p.date <= hideAfter) : s.points })),
     [series, hideAfter],
   )
   const primary = visible[0]?.points ?? []
   const dates = useMemo(() => primary.map((p) => p.date), [primary])
+  const datesRef = useRef(dates)
+  datesRef.current = dates
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
   const selIdx = selected ? dates.lastIndexOf(selected) : -1
+
+  // 시스템 라이트·다크 모드 전환 시 차트 색을 즉시 다시 읽는다
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
+    if (!mq) return
+    const onChange = () => setThemeTick((t) => t + 1)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   // ECharts 초기화 + ResizeObserver 재측정 (폴드 펼치기·접기·분할 화면·회전)
   useEffect(() => {
@@ -78,6 +92,8 @@ export default function LineChart({
     ro.observe(el.current)
     const zr = c.getZr()
     const onClick = (e: { offsetX: number; offsetY: number }) => {
+      const ds = datesRef.current
+      if (!ds.length) return
       const pt = c.convertFromPixel({ gridIndex: 0 }, [e.offsetX, e.offsetY]) as number[] | undefined
       if (!pt || !Number.isFinite(pt[0])) return
       const target = new Date(pt[0]).toISOString().slice(0, 10)
@@ -85,14 +101,14 @@ export default function LineChart({
       let best = -1
       let bestDiff = Infinity
       const tt = new Date(target).getTime()
-      dates.forEach((d, i) => {
+      ds.forEach((d, i) => {
         const diff = Math.abs(new Date(d).getTime() - tt)
         if (diff < bestDiff) {
           bestDiff = diff
           best = i
         }
       })
-      if (best >= 0) onSelect(dates[best])
+      if (best >= 0) onSelectRef.current(ds[best])
     }
     zr.on('click', onClick)
     return () => {
@@ -101,8 +117,7 @@ export default function LineChart({
       c.dispose()
       chart.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, dates.join('|')])
+  }, [view])
 
   useEffect(() => {
     const c = chart.current
@@ -148,7 +163,7 @@ export default function LineChart({
       },
       { notMerge: true },
     )
-  }, [visible, selected, compareDates, hideAfter, view])
+  }, [visible, selected, compareDates, hideAfter, view, themeTick])
 
   const move = (step: number) => {
     if (!dates.length) return
@@ -167,12 +182,19 @@ export default function LineChart({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-          {visible.map((s, i) => (
-            <span key={s.id} className="inline-flex items-center gap-1">
-              <span aria-hidden className="inline-block h-0.5 w-4" style={{ background: s.color ?? palette()[i % FALLBACK_PALETTE.length], borderTop: s.dashed ? '2px dashed' : undefined }} />
-              {s.name}
-            </span>
-          ))}
+          {visible.map((s, i) => {
+            const color = s.color ?? palette()[i % FALLBACK_PALETTE.length]
+            return (
+              <span key={s.id} className="inline-flex items-center gap-1">
+                <span
+                  aria-hidden
+                  className="inline-block w-4"
+                  style={s.dashed ? { borderTop: `2px dashed ${color}`, height: 0 } : { background: color, height: '2px' }}
+                />
+                {s.name}
+              </span>
+            )
+          })}
         </div>
         <Segmented
           label={`${title} 보기 방식`}

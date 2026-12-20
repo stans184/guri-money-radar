@@ -64,8 +64,13 @@ export function refresh(): Promise<void> {
         set({ syncState: r.syncState, error: r.error ?? null, lastCheckedAt: checked, bundle: { ...current, syncState: r.syncState } })
       }
     } else {
-      set({ syncState: state.bundle ? state.bundle.syncState : 'no_cache', error: r.error, lastCheckedAt: checked })
-      if (!state.bundle) set({ syncState: 'no_cache' })
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+      if (state.bundle) {
+        const nextSync: ClientSyncState = offline ? 'offline_cached' : 'refresh_failed'
+        set({ syncState: nextSync, error: r.error, lastCheckedAt: checked, bundle: { ...state.bundle, syncState: nextSync } })
+      } else {
+        set({ syncState: 'no_cache', error: r.error, lastCheckedAt: checked })
+      }
     }
   })().finally(() => {
     inflight = null

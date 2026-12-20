@@ -75,6 +75,7 @@ function Shared() {
     const props = { lc, summary: s, decisionAt: s.decision_at, questionId: params.questionId, initialPeriod: params.period, sharedNotice: notice }
     return lc.id === 'case_b_semis_exports' ? <CaseB {...props} /> : <CaseA {...props} />
   }
-  // 지표 질문 링크는 해당 지표 화면으로 (최신 자료 기준, 'AI로 더 알아보기'에서 같은 질문을 고를 수 있다)
-  return <Navigate to={`/explore/${iq!.indicator_id}`} replace />
+  // 지표 질문 링크는 해당 지표 화면으로 (기간·질문 ID를 함께 전달해 바로 이어서 볼 수 있게)
+  const next = new URLSearchParams({ p: params.period, q: params.questionId })
+  return <Navigate to={`/explore/${iq!.indicator_id}?${next.toString()}`} replace />
 }

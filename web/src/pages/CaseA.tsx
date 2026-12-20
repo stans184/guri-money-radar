@@ -1,6 +1,6 @@
 // 사례 A · 미국 10년물 금리가 오르면 기대인플레이션이 오른 것일까? (SPECSHEET §2.3)
 // 단계적 공개: 처음에는 질문과 명목금리(DGS10)만 → 첫 생각 또는 '아직 모르겠어요' → DFII10·T10YIE 펼침.
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { TwoPane } from '../components/Layout'
 import { CaseAskCard, ThinkFirst } from '../components/CaseParts'
@@ -54,8 +54,21 @@ function pairFor(points: Record<string, Point[]>, start: string, end: string): P
 
 export default function CaseA({ lc, summary, decisionAt, questionId, initialPeriod, sharedNotice }: { lc: LearningCase; summary: Summary; decisionAt: string; questionId: string; initialPeriod?: string; sharedNotice?: React.ReactNode }) {
   const b = useApp().bundle!
-  const [mode, setMode] = usePersistentUi<'live' | 'example'>(`case_mode:${lc.id}`, initialPeriod === 'example' ? 'example' : 'live')
-  const [period, setPeriod] = usePersistentUi<string>(`case_period:${lc.id}`, initialPeriod && initialPeriod !== 'example' ? initialPeriod : lc.default_period)
+  const [savedMode, setSavedMode] = usePersistentUi<'live' | 'example'>(`case_mode:${lc.id}`, 'live')
+  const [savedPeriod, setSavedPeriod] = usePersistentUi<string>(`case_period:${lc.id}`, lc.default_period)
+  // 공유 링크·쿼리로 기간이 지정된 경우 기존 기기 설정(localStorage)에 가려지지 않도록 우선 적용한다 (AC-17)
+  const fromLink = initialPeriod !== undefined
+  const [linkMode, setLinkMode] = useState<'live' | 'example'>(initialPeriod === 'example' ? 'example' : 'live')
+  const [linkPeriod, setLinkPeriod] = useState<string>(initialPeriod && initialPeriod !== 'example' ? initialPeriod : lc.default_period)
+  useEffect(() => {
+    if (initialPeriod === undefined) return
+    setLinkMode(initialPeriod === 'example' ? 'example' : 'live')
+    if (initialPeriod !== 'example') setLinkPeriod(initialPeriod)
+  }, [initialPeriod])
+  const mode = fromLink ? linkMode : savedMode
+  const setMode = fromLink ? setLinkMode : setSavedMode
+  const period = fromLink ? linkPeriod : savedPeriod
+  const setPeriod = fromLink ? setLinkPeriod : setSavedPeriod
   const [selected, setSelected] = usePersistentUi<string | null>(`case_selected:${lc.id}`, null)
   const [revealed, setRevealed] = useState(false)
   const { points, loading, errors } = useSeries([...IDS], decisionAt)

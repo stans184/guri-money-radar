@@ -41,17 +41,10 @@ self.addEventListener('fetch', (event) => {
   if (rel.startsWith('data/')) return // 공개 데이터는 페이지의 원자적 전환 로직이 관리
 
   if (req.mode === 'navigate') {
-    // 하위 경로 직접 진입·새로고침: 네트워크 우선, 실패 시 캐시된 index.html
+    // 앱 셸 일관성 유지: 현재 활성 SW 의 precache index.html 을 우선 제공해
+    // 새 배포 전 해시 자산 불일치(오프라인 깨짐)를 막는다. 새 버전은 '새 버전 적용' 시 일괄 전환.
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone()
-            caches.open(APP_CACHE).then((c) => c.put(SCOPE + 'index.html', copy))
-          }
-          return res
-        })
-        .catch(() => caches.match(SCOPE + 'index.html', { cacheName: APP_CACHE })),
+      caches.match(SCOPE + 'index.html', { cacheName: APP_CACHE }).then((hit) => hit || fetch(req)),
     )
     return
   }

@@ -1,6 +1,6 @@
 // 지표 상세: 쉽게 보기 / 계산 확인 전환, 기간 전환, 차트(탭 고정·이전/다음·표 보기), 도움말, AI로 더 알아보기(복사)
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
-import { useParams } from 'react-router'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
 import { DataGate, PageTitle, TwoPane } from '../components/Layout'
 import { BigValue, DeltaPill, DeltaText, ErrorCardView, SourceLinkCardView, StateBadges } from '../components/Status'
 import { BackgroundCard } from '../components/Background'
@@ -97,9 +97,19 @@ function Indicator() {
 
 function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
   const b = useApp().bundle!
+  const [sp] = useSearchParams()
   const [depth, setDepth] = usePersistentUi<ReadDepth>('read_depth', 'easy')
   const opts = periodOptions(card.frequency)
-  const [period, setPeriod] = usePersistentUi<string>(`period:${card.id}`, card.frequency === 'daily' ? '3m' : '1y')
+  const queryPeriod = sp.get('p')
+  const hasQueryPeriod = !!queryPeriod && opts.includes(queryPeriod)
+  const [savedPeriod, setSavedPeriod] = usePersistentUi<string>(`period:${card.id}`, card.frequency === 'daily' ? '3m' : '1y')
+  const [linkPeriod, setLinkPeriod] = useState<string>(hasQueryPeriod ? queryPeriod! : savedPeriod)
+  useEffect(() => {
+    if (queryPeriod && opts.includes(queryPeriod)) setLinkPeriod(queryPeriod)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryPeriod, card.id])
+  const period = hasQueryPeriod ? linkPeriod : savedPeriod
+  const setPeriod = hasQueryPeriod ? setLinkPeriod : setSavedPeriod
   const [selected, setSelected] = usePersistentUi<string | null>(`selected:${card.id}`, null)
   const { points, loading, errors } = useSeries([card.id])
   const pts = points[card.id] ?? []
@@ -108,6 +118,7 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
   const visible = useMemo(() => (start ? pts.filter((x) => x.date >= start) : pts), [pts, start])
   const change = periodChange(pts, p, card.unit, card.diff_unit)
   const questions = b.cases.indicator_questions.filter((q) => q.indicator_id === card.id)
+  const sharedQ = sp.get('q') ? questions.find((q) => q.id === sp.get('q')) : undefined
   const selectedVisible = selected && visible.some((x) => x.date === selected) ? selected : null
   const [ask, setAsk] = useState<{ open: boolean; question: string | null }>({ open: false, question: null })
   const build: BriefBuilder = useCallback(
@@ -132,6 +143,16 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
 
   const left = (
     <>
+      {sharedQ && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border border-accent/40 bg-accent-soft p-3 text-sm">
+          <span>
+            <span className="font-semibold">공유된 질문</span> · {sharedQ.text}
+          </span>
+          <Button kind="primary" onClick={() => setAsk({ open: true, question: sharedQ.text })} disabled={loading}>
+            이 질문으로 AI에게
+          </Button>
+        </div>
+      )}
       <Card>
         <div className="mb-3">
           <Segmented

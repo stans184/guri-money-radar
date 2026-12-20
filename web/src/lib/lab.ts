@@ -62,8 +62,9 @@ export function conditionSignals(releases: Release[], spec: ConditionSpec): Sign
     const c = change(base.value, r.value, spec.diffUnit)
     if (c === null) continue
     const hit = spec.direction === 'up' ? c >= spec.threshold : c <= -Math.abs(spec.threshold)
-    // 조건 판정 시각 = 두 값 중 늦게 공개된 시각 (보통 현재 관측치)
-    if (hit) out.push({ date: r.date, availableAt: r.availableAt, change: c })
+    // 조건 판정 시각 = 두 값 중 늦게 공개된 시각
+    const avail = new Date(base.availableAt).getTime() > new Date(r.availableAt).getTime() ? base.availableAt : r.availableAt
+    if (hit) out.push({ date: r.date, availableAt: avail, change: c })
   }
   return out
 }
@@ -100,7 +101,7 @@ export function forwardChange(outcome: Point[], availableAt: string, spec: Outco
   return c === null ? null : { start: start.date, end: end.date, change: c }
 }
 
-/** 연속 신호를 하나의 사건으로 병합: 직전 사건 시작 후 gapDays 안의 신호는 같은 사건 */
+/** 연속 신호를 하나의 사건으로 병합: 직전 신호 후 gapDays 안의 신호는 같은 사건 */
 export function mergeEvents(signals: Signal[], gapDays: number): Signal[][] {
   const events: Signal[][] = []
   for (const s of signals) {
@@ -159,7 +160,9 @@ export function runLab(condRows: SeriesRow[], outcome: Point[], cond: ConditionS
   const merged = mergeEvents(signals, EVENT_GAP_DAYS)
   const events = merged.map((ev) => ({ first: ev[0], count: ev.length, forward: forwardChange(outcome, ev[0].availableAt, out) }))
   const conditional = distribution(events.map((e) => e.forward?.change).filter((v): v is number => typeof v === 'number'))
-  const commonStart = releases.length && outcome.length ? (releases[0].date > outcome[0].date ? releases[0].date : outcome[0].date) : null
+  // 조건 판정이 실제로 시작될 수 있는 첫 날짜(windowDays 경과 후)와 결과 지표 시작일의 교집합
+  const condTestableStart = releases.length ? addDays(releases[0].date, cond.windowDays) : null
+  const commonStart = condTestableStart && outcome.length ? (condTestableStart > outcome[0].date ? condTestableStart : outcome[0].date) : null
   const commonEnd = releases.length && outcome.length ? (releases[releases.length - 1].date < outcome[outcome.length - 1].date ? releases[releases.length - 1].date : outcome[outcome.length - 1].date) : null
   const base: number[] = []
   if (commonStart && commonEnd) {

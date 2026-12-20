@@ -50,5 +50,16 @@ describe('lab computations', () => {
     expect(r.signals).toBe(10)
     expect(r.events.length).toBe(10)
     expect(r.baseline.n).toBeGreaterThan(r.conditional.n)
+    // 공통 시작일은 조건 판정이 가능한 첫 날짜(시작일 + windowDays) 이후여야 한다
+    expect(r.commonStart).toBe('2099-01-08')
+  })
+
+  it('uses the later availableAt when base observation became available later', () => {
+    const rel = [
+      { date: '2099-01-01', value: 100, availableAt: '2099-02-05T00:00:00Z' },
+      { date: '2099-01-29', value: 115, availableAt: '2099-01-30T00:00:00Z' },
+    ]
+    const sig = conditionSignals(rel, { indicatorId: 'x', windowDays: 28, direction: 'up', threshold: 10, diffUnit: 'k' })
+    expect(sig[0].availableAt).toBe('2099-02-05T00:00:00Z')
   })
 })
