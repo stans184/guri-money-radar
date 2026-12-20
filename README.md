@@ -57,14 +57,15 @@ cd web && npm test && npm run build
 ```bash
 cp .env.example .env          # 키 입력 (커밋 금지)
 cd pipeline && uv sync --extra local
-uv run python -m guri_pipeline.build --mode local --state-in ../local_state/state --out ../local_state/dist_private/data
-cd ../web && npm run data:local && npm run dev   # 이 상태의 빌드는 배포하지 마세요
-# Phase 3
-uv run --project pipeline python -m guri_pipeline.research.cli --prices ../local_state/research/spx.csv --signals ../local_state/research/signals.csv --out ../local_state/research/report.json
-uv run --project pipeline python -m guri_pipeline.filings.cli sec MSFT --out ../local_state/filings/msft.json
+uv run --extra local python -m guri_pipeline.build --mode local
+# Phase 3 (선택, pipeline 디렉터리에서 실행)
+uv run python -m guri_pipeline.research.cli --prices ../local_state/research/spx.csv --signals ../local_state/research/signals.csv --out ../local_state/research/report.json
+uv run python -m guri_pipeline.filings.cli sec MSFT --out ../local_state/filings/msft.json
+# 로컬 웹 미리보기 (이 상태의 빌드는 배포하지 마세요)
+cd ../web && npm run data:local && npm run dev
 ```
 
-`local_state/` 는 `.gitignore` 대상입니다. HY OAS·VIX·S&P 500·IVV Breadth 등 권리 제한 자료는 로컬에서만 수치로 다룹니다.
+`local_state/` 는 `.gitignore` 대상입니다. 로컬 빌드의 기본 경로는 이력 `local_state/state/`, 화면용 자료 `local_state/dist_private/data/`입니다. 두 경로는 겹치지 않게 지정합니다. HY OAS·VIX·S&P 500·IVV Breadth 등 권리 제한 자료는 로컬에서만 수치로 다룹니다.
 
 ## 권리 확인이 필요한 항목
 

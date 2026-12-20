@@ -17,6 +17,7 @@ import statistics
 from datetime import date
 from pathlib import Path
 
+from ..local_config import is_local_output
 from ..timeutil import parse_dt
 from . import baselines, events, outcomes
 
@@ -50,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--threshold", type=float, default=-0.10)
     a = ap.parse_args(argv)
     out = Path(a.out)
-    if "local_state" not in out.resolve().as_posix():
+    if not is_local_output(out):
         raise SystemExit("research output must stay under local_state/ (never in the public repo)")
     prices = load_prices(Path(a.prices))
     with Path(a.signals).open(encoding="utf-8") as f:

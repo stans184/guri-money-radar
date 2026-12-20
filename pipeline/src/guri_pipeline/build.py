@@ -3,7 +3,7 @@
 사용 예:
   python -m guri_pipeline.build --mode public --state-in state_repo/state --state-out state_next --out dist_public/data
   python -m guri_pipeline.build --mode fixture --state-in /tmp/fx --out web/public/data --now 2099-01-15T07:30:00+09:00
-  python -m guri_pipeline.build --mode local  --state-in ../local_state --out ../local_state/dist_private/data
+  python -m guri_pipeline.build --mode local
 
 종료 코드 0 이 아니면 state 와 공개 산출물을 교체하지 않는다 (마지막 정상 자료 유지).
 """
@@ -23,11 +23,11 @@ from . import RULE_VERSION, SCHEMA_VERSION, compute, fixtures, snapshot
 from .allowlist import assert_public_tree, is_publishable, public_catalog, public_ids
 from .fetchers import cftc, fred
 from .fetchers.curated import load_kr_semis, load_watchlist, monthly_incoming
+from .local_config import REPO, is_local_output, load_local_env
 from .status import estimated_release_for_observation
 from .timeutil import iso, iso_kst, now_utc, parse_dt, snapshot_id_for
 from .versions import IncomingObservation, Version, VersionStore, dump_json, dump_json_pretty
 
-REPO = Path(__file__).resolve().parents[3]
 FETCH_HISTORY_YEARS = {"daily": 6.5, "weekly": 15.5, "monthly": 30, "quarterly": 30}
 BACKFILL_MARGIN = timedelta(hours=2)
 
@@ -292,27 +292,24 @@ def _load_json(p: Path) -> dict | None:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
-def load_local_env(root: Path) -> None:
-    """개인 PC 실행 시 저장소 루트 .env 의 키를 환경변수로 읽는다 (이미 설정된 값은 유지). .env 는 커밋 금지."""
-    env = root / ".env"
-    if not env.exists():
-        return
-    for line in env.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
-
-
 def run(args: argparse.Namespace) -> int:
     root = Path(args.repo or REPO)
-    if args.mode == "local":
+    local = args.mode == "local"
+    state_in = Path(args.state_in or (root / "local_state/state" if local else "state"))
+    state_out = Path(args.state_out) if args.state_out else None
+    target = state_out or state_in
+    out = Path(args.out or (root / "local_state/dist_private/data" if local else "dist_public/data"))
+    # 디렉터리 전체를 교체하므로 상위·하위 경로가 겹치면 기존 자료까지 지워진다.
+    for state_path in (state_in.resolve(), target.resolve()):
+        if out.resolve().is_relative_to(state_path) or state_path.is_relative_to(out.resolve()):
+            print("[guri] state and output directories must be separate", file=sys.stderr)
+            return 4
+    if local:
+        if not is_local_output(out) or not is_local_output(target):
+            print("[guri] local outputs must be subdirectories of local_state/", file=sys.stderr)
+            return 4
         load_local_env(root)
     catalog, cases, crisis = load_reference(root)
-    state_in = Path(args.state_in)
-    state_out = Path(args.state_out) if args.state_out else None
-    out = Path(args.out)
 
     started = parse_dt(args.now) if args.now else now_utc()
     scheduled_at = parse_dt(args.scheduled_at) if args.scheduled_at else started
@@ -423,7 +420,6 @@ def run(args: argparse.Namespace) -> int:
     tmp_out.rename(out)
 
     # 7) 영속 state 원자적 교체
-    target = state_out or state_in
     tmp_state = target.parent / (target.name + ".next")
     if tmp_state.exists():
         shutil.rmtree(tmp_state)
@@ -468,9 +464,9 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Guri Money Radar pipeline build")
     p.add_argument("--mode", choices=["public", "fixture", "local"], default="public")
     p.add_argument("--repo", help="repository root (default: auto)")
-    p.add_argument("--state-in", default="state")
+    p.add_argument("--state-in", help="default: state (local: local_state/state)")
     p.add_argument("--state-out", default=None, help="write new state here (default: atomic in-place swap of --state-in)")
-    p.add_argument("--out", default="dist_public/data")
+    p.add_argument("--out", help="default: dist_public/data (local: local_state/dist_private/data)")
     p.add_argument("--now", default=None, help="override clock (ISO 8601 with tz) — fixture/testing only")
     p.add_argument("--scheduled-at", default=None)
     p.add_argument("--retention-days", type=int, default=45)

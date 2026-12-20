@@ -10,6 +10,7 @@ import argparse
 import json
 from pathlib import Path
 
+from ..local_config import REPO, is_local_output, load_local_env
 from . import dart, sec
 
 
@@ -27,8 +28,9 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     out = Path(a.out)
-    if "local_state" not in out.resolve().as_posix():
+    if not is_local_output(out):
         raise SystemExit("filings output must stay under local_state/")
+    load_local_env(REPO)
     if a.cmd == "sec":
         doc = sec.fetch_company_facts(sec.CIKS[a.ticker])
         cogs = next((sec.facts(doc, t) for t in sec.COGS_TAGS if sec.facts(doc, t)), [])
