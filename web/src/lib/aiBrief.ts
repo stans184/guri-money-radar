@@ -1,10 +1,10 @@
 // 'AI로 더 알아보기': 지금 보고 있는 화면의 핵심 수치·기간·배경을 각자의 AI 에 붙여 넣을 글로 만든다.
 // 앱은 어떤 AI 에도 직접 연결하지 않는다 (서버 LLM 없음, 전송·저장 없음). 순수 함수만 둔다.
-// 권리 제한(link_only) 지표는 카드에 수치가 없으므로 글에도 수치가 들어가지 않는다.
+// 로컬 빌드는 link_only 카드에도 값이 들어 있다. 복사·공유 직전에 공개 정책을 다시 확인한다.
 import { delta as deltaOf, PERIODS, type Point } from './compute'
 import { FREQUENCY_LABEL, formatDelta, formatKst, formatValue, MEASUREMENT_LABEL } from './format'
 import { DOMAIN_LABEL, reasonLabel, SCHEDULE_LABEL } from './status'
-import type { Catalog, CatalogIndicator, DataCard, IndicatorCard, PartialCard, RiskDirection, SourceLinkCard, Summary } from './types'
+import type { Catalog, CatalogIndicator, DataCard, IndicatorCard, PartialCard, RiskDirection, Summary } from './types'
 
 export type AiFocus = 'understand' | 'causes' | 'history'
 
@@ -193,9 +193,17 @@ function mainComparisonKey(card: DataCard): string {
   return card.frequency === 'daily' ? '28d' : card.frequency === 'weekly' ? '4w' : '1m'
 }
 
-function cardLine(name: string, card: IndicatorCard | undefined): string {
+function canIncludeValues(ind?: CatalogIndicator, card?: IndicatorCard): boolean {
+  return ind?.publication_policy === 'public_series' && card?.publication_policy === 'public_series' && ind.id === card.id
+}
+
+function cardLine(id: string, ind?: CatalogIndicator, card?: IndicatorCard): string {
+  const name = ind?.name ?? id
   if (!card) return `- ${name}: 이 스냅샷에 없음`
-  if (card.card_kind === 'source_link') return `- ${name}: 권리 제한으로 수치 미제공 — 출처에서 직접 확인 ${(card as SourceLinkCard).source.url}`
+  if (!canIncludeValues(ind, card)) {
+    const url = card.card_kind === 'source_link' ? card.source.url : ind?.source.url
+    return `- ${name}: 권리 제한으로 수치 미제공 — 출처에서 직접 확인 ${url ?? ''}`
+  }
   if (card.card_kind === 'partial_windows') {
     const w = (card as PartialCard).windows[0]
     return w ? `- ${name}: ${w.period} ${w.window === 'month' ? '월간' : `${w.window}일`} 누계 ${formatValue(w.value, card.unit, card.value_decimals)} (전년 대비 ${formatDelta(w.yoy_pct, '%')})` : `- ${name}: 수치 없음`
@@ -210,7 +218,7 @@ function pairSection(ind: CatalogIndicator, catalog: Catalog, cards: IndicatorCa
   const byId = new Map(cards.map((c) => [c.id, c]))
   const lines = ind.pair_with_indicators.map((id) => {
     const pi = catalog.indicators.find((i) => i.id === id)
-    return cardLine(pi?.name ?? id, byId.get(id))
+    return cardLine(id, pi, byId.get(id))
   })
   return { heading: '같이 보면 좋은 지표 (최신 값)', lines }
 }
@@ -239,15 +247,15 @@ export function buildIndicatorBrief(x: IndicatorBriefInput): string {
   const sections: Section[] = [{ heading: '지표 정보', lines: indicatorInfoLines(ind) }]
   let subject = '최근'
 
-  if (card.card_kind === 'source_link') {
-    const s = card as SourceLinkCard
+  if (!canIncludeValues(ind, card)) {
+    const source = card.card_kind === 'source_link' ? card.source : ind.source
     sections.push({
       heading: '이 앱에서 수치를 싣지 않는 이유',
       lines: [
-        '- 자료 권리 제한으로 이 앱은 원 출처 링크만 제공합니다 (오류가 아님).',
-        `- 최신 값과 추이는 공식 출처에서 직접 찾아 확인해 주세요: ${s.source.url}`,
-        s.source.rights_label ? `- 권리 표기: ${s.source.rights_label}` : '',
-        s.note ? `- 참고: ${s.note}` : '',
+        '- 자료 권리 제한으로 복사문에는 원 출처 링크만 제공합니다.',
+        `- 최신 값과 추이는 공식 출처에서 직접 찾아 확인해 주세요: ${source.url}`,
+        source.rights_label ? `- 권리 표기: ${source.rights_label}` : '',
+        card.card_kind === 'source_link' && card.note ? `- 참고: ${card.note}` : '',
       ],
     })
     subject = '최근 몇 달'
@@ -363,12 +371,14 @@ export function buildChangeBrief(x: { summary: Summary; catalog: Catalog; focus:
   const inds = new Map(catalog.indicators.map((i) => [i.id, i]))
   const changeLine = (c: (typeof diff.changes)[number]) => {
     const ind = inds.get(c.indicator_id)
-    const card = cards.get(c.indicator_id) as DataCard | undefined
-    const unit = card?.unit ?? ind?.unit ?? ''
-    const dec = card?.value_decimals ?? 2
+    const card = cards.get(c.indicator_id)
+    if (card?.card_kind !== 'data' || !canIncludeValues(ind, card)) return cardLine(c.indicator_id, ind, card)
+    const unit = card.unit
+    const dec = card.value_decimals
     const kind = c.change_type === 'revision' ? '정정' : c.change_type === 'both' ? '신규 발표+정정' : '신규 발표'
     const move = c.to_value !== undefined ? `${c.from_date ? `${c.from_date} ${formatValue(c.from_value, unit, dec)} → ` : ''}${c.to_date} ${formatValue(c.to_value, unit, dec)}` : ''
-    return `- ${ind?.name ?? c.indicator_id} [${kind}] ${move}${c.delta !== undefined && c.diff_unit ? ` (${formatDelta(c.delta, c.diff_unit)})` : ''}`
+    const revisions = (c.revisions ?? []).map((r) => `  - 정정: ${r.observation_date} ${formatValue(r.old_value, unit, dec)} → ${formatValue(r.new_value, unit, dec)}`)
+    return [`- ${ind?.name ?? c.indicator_id} [${kind}] ${move}${c.delta !== undefined && c.diff_unit ? ` (${formatDelta(c.delta, c.diff_unit)})` : ''}`.trimEnd(), ...revisions].join('\n')
   }
   const sections: Section[] = []
   const head = diff.headline

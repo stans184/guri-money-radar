@@ -73,6 +73,8 @@ const catalog: Catalog = {
   indicators: [ind('dgs10', { pair_with_indicators: ['vix'] }), ind('vix', { publication_policy: 'link_only' })],
 }
 
+const localVix: DataCard = { ...dataCard, id: 'vix', publication_policy: 'link_only', current_value: 87.65 }
+
 describe('thinPoints', () => {
   it('keeps every row for short ranges', () => {
     const p = pts(63)
@@ -91,6 +93,19 @@ describe('thinPoints', () => {
 })
 
 describe('buildIndicatorBrief', () => {
+  it('keeps local link-only observations out of the chart, comparisons and related indicators', () => {
+    const common = { catalog, cards: [dataCard, localVix], summary, focus: 'understand' as const }
+    const direct = buildIndicatorBrief({ ...common, ind: catalog.indicators[1], card: localVix, points: pts(2, '2026-01-01', () => 87.65) })
+    const paired = buildIndicatorBrief({ ...common, ind: catalog.indicators[0], card: dataCard })
+    for (const text of [direct, paired]) {
+      expect(text).not.toContain('87.65')
+      expect(text).toContain('https://fred.example/vix')
+    }
+    expect(direct).not.toContain('```csv')
+    expect(direct).not.toContain('−15bp')
+    expect(paired).toContain('4.15%')
+  })
+
   it('carries the visible range, its high/low and the raw table', () => {
     const p = pts(40, '2026-11-01', (i) => (i === 10 ? 5 : i === 20 ? 3 : 4))
     const stats = rangeStats(p, '%', 'bp')!
@@ -141,6 +156,21 @@ describe('buildIndicatorBrief', () => {
 })
 
 describe('buildChangeBrief', () => {
+  it('withholds local headline and secondary changes while retaining public revisions', () => {
+    const restricted = { indicator_id: 'vix', change_type: 'new_release', to_date: '2026-12-18', to_value: 87.65, delta: 72.34, diff_unit: 'bp' }
+    const revision = { indicator_id: 'dgs10', change_type: 'revision', revisions: [{ observation_date: '2026-12-17', old_value: 4.11, new_value: 4.12 }] }
+    for (const headline of [restricted, revision]) {
+      const s = {
+        ...summary, build_mode: 'local', indicators: [dataCard, localVix],
+        diff_since_previous: { previous_decision_at: '2026-12-19T02:00:00Z', headline, changes: [restricted, revision] },
+      } as Summary
+      const text = buildChangeBrief({ summary: s, catalog, focus: 'causes' })
+      expect(text).not.toMatch(/87\.65|72\.34/)
+      expect(text).toContain('https://fred.example/vix')
+      expect(text).toContain('2026-12-17 4.11% → 4.12%')
+    }
+  })
+
   it('lists the headline and other changes with dates and deltas', () => {
     const s = {
       ...summary,
