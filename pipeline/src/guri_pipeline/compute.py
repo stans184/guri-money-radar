@@ -88,11 +88,19 @@ def value_on_or_before(points: Sequence[Point], target: date, hi: int | None = N
     return found
 
 
+def _month_end(year: int, month: int) -> date:
+    if month == 12:
+        return date(year, 12, 31)
+    return date(year, month + 1, 1) - timedelta(days=1)
+
+
 def _add_months(d: date, months: int) -> date:
     y, m = divmod(d.month - 1 + months, 12)
     y += d.year
     m += 1
-    # 말일 보정
+    # 말일 관측치(예: 11-30)는 대상 월의 말일(10-31)로 맞춘다
+    if d == _month_end(d.year, d.month):
+        return _month_end(y, m)
     for day in (d.day, 30, 29, 28):
         try:
             return date(y, m, day)
@@ -119,11 +127,15 @@ def comparisons(points: Sequence[Point], frequency: str, unit: str, diff_unit: s
     for key, label, amount, kind in specs:
         if kind == "days":
             target = last_date - timedelta(days=amount)
+            search_target = target
         elif kind == "weeks":
             target = last_date - timedelta(weeks=amount)
+            search_target = target
         else:
             target = _add_months(last_date, -amount)
-        hit = value_on_or_before(points, target, hi=len(points) - 1)
+            # 월·분기 관측치는 월초(01일) 또는 월말(28~31일) 어느 형식이든 해당 월 안에서 찾는다
+            search_target = _month_end(target.year, target.month)
+        hit = value_on_or_before(points, search_target, hi=len(points) - 1)
         if kind == "months" and hit is not None and (hit[0].year, hit[0].month) != (target.year, target.month):
             hit = None  # 월·분기 자료는 동일 기간 관측치만 비교 (임의 대체 금지)
         if hit is None:

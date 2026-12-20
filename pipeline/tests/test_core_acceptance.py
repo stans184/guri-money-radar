@@ -159,6 +159,19 @@ def test_monthly_comparison_never_substitutes_other_months():
     assert cmp["12m"].delta == 20.0
 
 
+def test_monthly_comparison_handles_30_day_month_after_31_day_month():
+    pts = [(date(2026, 10, 31), 564.7), (date(2026, 11, 30), 630.0)]
+    cmp = compute.comparisons(pts, "monthly", "억 달러", "%")
+    assert cmp["1m"].target_date == date(2026, 10, 31)
+    assert cmp["1m"].compare_date == date(2026, 10, 31)
+    assert cmp["1m"].delta == pytest.approx(11.5637, abs=1e-3)
+    # 2월 말일(28일) → 1월 말일(31일)도 정확히 매칭
+    feb = [(date(2026, 1, 31), 100.0), (date(2026, 2, 28), 110.0)]
+    cmp_feb = compute.comparisons(feb, "monthly", "억 달러", "%")
+    assert cmp_feb["1m"].compare_date == date(2026, 1, 31)
+    assert cmp_feb["1m"].delta == 10.0
+
+
 # ---------------------------------------------------------------- AC-05
 def test_ac05_zscore_excludes_current():
     assert compute.zscore_from_stats(8, 2, 3) == 2.0
@@ -253,6 +266,22 @@ def test_co_deterioration_independent_and_unconfirmed_when_pending():
     assert r["domains"]["employment"]["label"] == "아직 확인되지 않음"
     assert r["domains"]["earnings"]["state"] == "unconfirmed"
     assert r["causal_conclusion"] is None
+
+
+def test_co_deterioration_local_mode_evaluates_valid_link_only_indicator():
+    r = status.co_deterioration(
+        {
+            "credit": {
+                "indicator_id": "hy_oas",
+                "deteriorating": True,
+                "data_validity": "valid",
+                "schedule_state": "on_schedule",
+                "publication_policy": "link_only",
+            }
+        }
+    )
+    assert r["domains"]["credit"]["state"] == "deteriorating"
+    assert r["domains"]["credit"]["indicator_id"] == "hy_oas"
 
 
 # ---------------------------------------------------------------- 순유동성 단일 정의

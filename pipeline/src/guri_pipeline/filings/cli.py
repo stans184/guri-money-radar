@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
         }
     else:
         rows = dart.fetch_statements(dart.CORPS[a.corp], a.year, a.report, a.fs)
-        result = {"corp": a.corp, "year": a.year, "report": a.report, **dart.extract(rows, a.fs)}
+        result = {"corp": a.corp, "year": a.year, "report": a.report, **dart.extract(rows, a.fs, a.report)}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {out}")

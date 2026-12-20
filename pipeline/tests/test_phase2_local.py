@@ -27,6 +27,16 @@ def test_breadth_on_counts_only_eligible_symbols():
     assert b.above_ratio == 50.0 and b.coverage_ratio == pytest.approx(66.7)
 
 
+def test_breadth_on_excludes_symbol_missing_target_day():
+    closes = {
+        "UP": [(f"d{i:03d}", 100.0 + i) for i in range(200)],
+        "STALE": [(f"c{i:03d}", 100.0 + i) for i in range(200)],  # 200일은 있으나 당일(d199) 종가 없음
+    }
+    b = local.breadth_on(closes, "d199", 200)
+    assert (b.above_count, b.eligible_count, b.total_count) == (1, 1, 2)
+    assert b.above_ratio == 100.0 and b.coverage_ratio == 50.0
+
+
 def test_ratio_series_same_dates_only():
     assert local.ratio_series([("a", 2.0), ("b", 3.0)], [("b", 1.5), ("c", 1.0)]) == [("b", 2.0)]
 

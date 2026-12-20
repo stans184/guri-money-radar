@@ -358,11 +358,24 @@ def checks(ctx: BuildContext, cards: list[dict], prev_summary: dict | None, deci
         candidates = [by_id[i] for i in roles[role] if i in by_id]
         if not candidates:
             return None
-        data = [c for c in candidates if c.get("card_kind") == "data" and c.get("publication_policy") != "link_only"]
-        c = data[0] if data else candidates[0]
-        ind = ctx.indicator(c["id"])
-        z = (c.get("velocity") or {}).get("zscore")
-        adj = _risk_adjusted(z, ind.get("risk_direction", ""))
+        # 공개본은 restricted_link_only 가 제외되고, 로컬 심화 분석에서는 실제 수집된 link_only 원천(HY OAS 등)도 포함된다
+        data = [
+            c
+            for c in candidates
+            if c.get("card_kind") == "data" and c.get("state", {}).get("data_validity") != "restricted_link_only"
+        ]
+        if data:
+            scored = []
+            for c in data:
+                ind = ctx.indicator(c["id"])
+                z = (c.get("velocity") or {}).get("zscore")
+                adj = _risk_adjusted(z, ind.get("risk_direction", ""))
+                scored.append((c, adj))
+            # 같은 영역에 여러 유효 지표가 있으면(예: 로컬 모드의 NFCI + HY OAS) 위험 방향 악화가 더 큰 지표를 우선 표시
+            c, adj = max(scored, key=lambda x: (x[1] is not None and x[1] >= DETERIORATION_Z, x[1] if x[1] is not None else float("-inf")))
+        else:
+            c = candidates[0]
+            adj = None
         return {
             "indicator_id": c["id"],
             "deteriorating": None if adj is None else adj >= DETERIORATION_Z,

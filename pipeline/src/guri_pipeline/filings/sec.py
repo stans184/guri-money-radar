@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 
@@ -95,7 +95,8 @@ def quarterly_flows(flow: list[Fact]) -> list[dict]:
                 prev = f  # 첫 분기 없이 누적만 있으면 단독 값을 만들 수 없다 (다음 차감의 기준으로만 사용)
                 continue
             single = compute.quarter_cogs_from_cumulative(f.value, prev.value if prev else None, 1 if prev is None else q)
-            out.append({"start": (prev.end if prev else start).isoformat(), "end": f.end.isoformat(), "value": single, "cumulative": f.value, "basis_note": "YTD-differenced" if prev else "as reported"})
+            q_start = (prev.end + timedelta(days=1)) if prev else start
+            out.append({"start": q_start.isoformat(), "end": f.end.isoformat(), "value": single, "cumulative": f.value, "basis_note": "YTD-differenced" if prev else "as reported"})
             prev = f
     # 같은 분기 말에 직접 보고된 3개월 값과 차감 값이 모두 있으면 직접 보고값을 우선
     best: dict[str, dict] = {}
@@ -119,6 +120,8 @@ def dio_series(inventory: list[Fact], cogs_quarters: list[dict]) -> list[dict]:
             continue
         begin = ends[i - 1]
         days = (date.fromisoformat(end) - date.fromisoformat(begin)).days
+        if not (70 <= days <= 115):
+            continue  # 직전 분기 재고가 누락된 경우 반기·연간 일수를 분기 원가에 곱하지 않는다
         val = compute.dio(inv[begin], inv[end], q["value"], days)
         out.append({"end": end, "dio": val, "inventory_begin": inv[begin], "inventory_end": inv[end], "quarter_cogs": q["value"], "days": days, "scope": "consolidated"})
     return out

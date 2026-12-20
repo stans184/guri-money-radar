@@ -82,8 +82,14 @@ def _closes(tickers: list[str], start: date) -> "dict[str, list[tuple[str, float
 
 
 def breadth_on(closes: dict[str, list[tuple[str, float]]], day: str, window: int) -> compute.BreadthResult:
-    """day 이하 종가만 사용 (당일 포함 SMA). 유효 window 일이 없는 종목은 관측 불가로 집계."""
-    series = {t: [v for d, v in rows if d <= day] for t, rows in closes.items()}
+    """day 이하 종가만 사용 (당일 포함 SMA).
+
+    당일(day) 종가가 없거나 유효 window 일이 부족한 종목은 관측 불가로 집계해 coverage_ratio 에 반영한다.
+    """
+    series: dict[str, list[float]] = {}
+    for t, rows in closes.items():
+        upto = [(d, v) for d, v in rows if d <= day]
+        series[t] = [v for _, v in upto] if (upto and upto[-1][0] == day) else []
     return compute.breadth(series, window)
 
 

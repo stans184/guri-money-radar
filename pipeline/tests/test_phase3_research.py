@@ -112,9 +112,18 @@ def test_sec_ytd_differencing_and_first_report_wins():
         }
     }
     q = sec.quarterly_flows(sec.facts(doc, sec.CAPEX_CASH))
-    assert [(r["end"], r["value"]) for r in q] == [("2026-09-30", 10.0), ("2026-12-31", 15.0)]
+    assert [(r["start"], r["end"], r["value"]) for r in q] == [
+        ("2026-07-01", "2026-09-30", 10.0),
+        ("2026-10-01", "2026-12-31", 15.0),
+    ]
     d = sec.dio_series(sec.facts(doc, sec.INVENTORY), [{"end": "2026-12-31", "value": 220.0}])
     assert d[0]["dio"] == pytest.approx(round((100 + 120) / 2 / 220 * 92, 1))
+    # 직전 분기 재고가 빠져 180일 이상 떨어진 경우 DIO 계산을 건너뛴다
+    gap_inv = [
+        sec.Fact(sec.INVENTORY, None, date(2026, 3, 31), 100.0, 2026, "Q3", "10-Q", date(2026, 4, 25)),
+        sec.Fact(sec.INVENTORY, None, date(2026, 12, 31), 120.0, 2027, "Q2", "10-Q", date(2027, 1, 25)),
+    ]
+    assert sec.dio_series(gap_inv, [{"end": "2026-12-31", "value": 220.0}]) == []
 
 
 def test_sec_user_agent_required(monkeypatch):
@@ -129,7 +138,10 @@ def test_dart_extract_quarter_vs_cumulative():
         {"account_nm": "매출원가", "thstrm_amount": "30,000", "thstrm_add_amount": "85,000"},
         {"account_nm": "유형자산의 취득", "thstrm_amount": "40,000"},
     ]
-    x = dart.extract(rows)
+    x = dart.extract(rows, report="Q3")
     assert x["cogs"] == {"quarter": 30000.0, "cumulative": 85000.0}
     assert x["inventory"]["end"] == 50000.0
     assert x["capex_ppe"]["basis"] == "cash_ppe"
+    fy = dart.extract(rows, report="FY")
+    assert fy["cogs"]["quarter"] is None
+    assert fy["cogs"]["cumulative"] == 30000.0

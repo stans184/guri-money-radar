@@ -35,8 +35,8 @@ def fetch_statements(corp_code: str, year: int, report: str, fs_div: str = "CFS"
     return data.get("list", [])
 
 
-def extract(rows: list[dict], fs_div: str = "CFS") -> dict:
-    """계정명으로 재고(시점 잔액)·매출원가(당분기 단독)·유형자산 취득(현금흐름, 누적) 추출."""
+def extract(rows: list[dict], fs_div: str = "CFS", report: str | None = None) -> dict:
+    """계정명으로 재고(시점 잔액)·매출원가(당분기 단독 vs 누적)·유형자산 취득(현금흐름, 누적) 추출."""
     out: dict = {"fs_div": fs_div}
     for key, names in ACCOUNTS.items():
         row = next((r for r in rows if (r.get("account_nm") or "").replace(" ", "") in {n.replace(" ", "") for n in names}), None)
@@ -46,8 +46,19 @@ def extract(rows: list[dict], fs_div: str = "CFS") -> dict:
         if key == "inventory":
             out[key] = {"end": _num(row.get("thstrm_amount")), "begin_prev_period_end": _num(row.get("frmtrm_amount"))}
         elif key == "cogs":
-            # 손익계산서 분기 보고서: thstrm_amount = 당분기(3개월), thstrm_add_amount = 누적
-            out[key] = {"quarter": _num(row.get("thstrm_amount")), "cumulative": _num(row.get("thstrm_add_amount"))}
+            if report == "FY":
+                # 사업보고서(11011)의 thstrm_amount 는 연간 누적이며 Q4 단독이 아니다
+                out[key] = {
+                    "quarter": None,
+                    "cumulative": _num(row.get("thstrm_amount")),
+                    "note": "사업보고서(FY) 매출원가는 연간 누적입니다. Q4 단독 원가는 Q3 누적을 차감해 산출하세요.",
+                }
+            elif report == "Q1":
+                q1 = _num(row.get("thstrm_amount"))
+                out[key] = {"quarter": q1, "cumulative": _num(row.get("thstrm_add_amount")) or q1}
+            else:
+                # 분기·반기 보고서: thstrm_amount = 당분기(3개월), thstrm_add_amount = 누적
+                out[key] = {"quarter": _num(row.get("thstrm_amount")), "cumulative": _num(row.get("thstrm_add_amount"))}
         else:
             out[key] = {"cumulative": _num(row.get("thstrm_amount")), "basis": "cash_ppe"}
     return out

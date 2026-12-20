@@ -140,7 +140,9 @@ def co_deterioration(domains: dict[str, dict | None]) -> dict:
         if d is None:
             out[name] = {"state": "unconfirmed", "label": "아직 확인되지 않음", "reason": "no_indicator"}
             continue
-        if d.get("publication_policy") == "link_only" or d.get("data_validity") == "restricted_link_only":
+        if d.get("data_validity") == "restricted_link_only" or (
+            d.get("publication_policy") == "link_only" and d.get("data_validity") != "valid"
+        ):
             out[name] = {"state": "unconfirmed", "label": "아직 확인되지 않음", "reason": "link_only_public_build", "indicator_id": d["indicator_id"]}
             continue
         if d.get("data_validity") != "valid":
