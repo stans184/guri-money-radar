@@ -33,6 +33,7 @@ PUBLIC_META_KEYS = (
     "unit_example",
     "interpretation_limits",
     "common_misreadings",
+    "background",
     "pair_with_indicators",
     "unit",
     "diff_unit",

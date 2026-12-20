@@ -36,7 +36,19 @@ def load_reference(root: Path) -> tuple[dict, dict, dict]:
     catalog = json.loads((ref / "indicators_catalog.json").read_text(encoding="utf-8"))
     cases = json.loads((ref / "learning_cases.json").read_text(encoding="utf-8"))
     crisis = json.loads((ref / "crisis_windows.json").read_text(encoding="utf-8"))
+    attach_backgrounds(catalog, ref / "indicator_background.json")
     return catalog, cases, crisis
+
+
+def attach_backgrounds(catalog: dict, path: Path) -> None:
+    """지표별 '왜 보나' 배경 설명을 카탈로그 항목의 background 필드로 합친다 (내용은 별도 파일에서 관리)."""
+    if not path.exists():
+        return
+    backgrounds = json.loads(path.read_text(encoding="utf-8")).get("backgrounds", {})
+    for ind in catalog["indicators"]:
+        bg = backgrounds.get(ind["id"])
+        if bg:
+            ind["background"] = bg
 
 
 def _fetch_start(ind: dict, now: datetime) -> date:
