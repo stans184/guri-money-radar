@@ -2,7 +2,7 @@
 // - 조건은 '첫 발표값'과 그 available_at 으로 판정 (당시 알 수 있던 값)
 // - 결과는 신호 확정 이후 첫 관측일부터 측정 (이미 지난 구간을 결과로 세지 않음)
 import type { SeriesRow } from './types'
-import { addDays, onOrBefore, type Point } from './compute'
+import { addDays, onOrBefore, selectAsOf, type Point } from './compute'
 
 export interface Release {
   date: string
@@ -52,7 +52,7 @@ function change(a: number, b: number, diffUnit: string): number | null {
 }
 
 /** 각 관측일에서 windowDays 이전(이하 가장 가까운) 첫 발표값 대비 변화가 조건을 만족하는지 */
-export function conditionSignals(releases: Release[], spec: ConditionSpec): Signal[] {
+function conditionChanges(releases: Release[], spec: ConditionSpec): Signal[] {
   const out: Signal[] = []
   const pts: Point[] = releases.map((r) => ({ date: r.date, value: r.value, availableAt: r.availableAt, backfill: false, revised: false }))
   for (let i = 1; i < releases.length; i++) {
@@ -61,12 +61,19 @@ export function conditionSignals(releases: Release[], spec: ConditionSpec): Sign
     if (!base) continue
     const c = change(base.value, r.value, spec.diffUnit)
     if (c === null) continue
-    const hit = spec.direction === 'up' ? c >= spec.threshold : c <= -Math.abs(spec.threshold)
     // 조건 판정 시각 = 두 값 중 늦게 공개된 시각
     const avail = new Date(base.availableAt).getTime() > new Date(r.availableAt).getTime() ? base.availableAt : r.availableAt
-    if (hit) out.push({ date: r.date, availableAt: avail, change: c })
+    out.push({ date: r.date, availableAt: avail, change: c })
   }
   return out
+}
+
+function meetsThreshold(s: Signal, spec: ConditionSpec): boolean {
+  return spec.direction === 'up' ? s.change >= Math.abs(spec.threshold) : s.change <= -Math.abs(spec.threshold)
+}
+
+export function conditionSignals(releases: Release[], spec: ConditionSpec): Signal[] {
+  return conditionChanges(releases, spec).filter((s) => meetsThreshold(s, spec))
 }
 
 /** KST 기준 날짜 문자열 */
@@ -80,9 +87,20 @@ export interface Forward {
   change: number
 }
 
+/** 가린 채 다시 보기의 기준값과 각 시점의 관측값 */
+export function replayValues(rows: SeriesRow[], cutoff: string, horizons: number[], decisionAt: string) {
+  return [0, ...horizons].map((days) => {
+    const target = addDays(cutoff, days)
+    const asOf = `${target}T23:59:59+09:00`
+    if (Date.parse(asOf) > Date.parse(decisionAt)) return null
+    return onOrBefore(selectAsOf(rows, asOf), target)
+  })
+}
+
 /** 신호 확정 다음 날 이후 첫 관측일부터 horizonDays 뒤(이하 가장 가까운)까지의 변화. 미래 자료가 부족하면 null */
 export function forwardChange(outcome: Point[], availableAt: string, spec: OutcomeSpec): Forward | null {
   const after = kstDate(availableAt)
+  if (!outcome.length || after < outcome[0].date) return null
   let lo = 0
   let hi = outcome.length
   while (lo < hi) {
@@ -101,12 +119,12 @@ export function forwardChange(outcome: Point[], availableAt: string, spec: Outco
   return c === null ? null : { start: start.date, end: end.date, change: c }
 }
 
-/** 연속 신호를 하나의 사건으로 병합: 직전 신호 후 gapDays 안의 신호는 같은 사건 */
+/** 관측일이 아니라 신호가 실제 확정된 KST 날짜 순으로 묶는다. */
 export function mergeEvents(signals: Signal[], gapDays: number): Signal[][] {
   const events: Signal[][] = []
-  for (const s of signals) {
+  for (const s of [...signals].sort((a, b) => Date.parse(a.availableAt) - Date.parse(b.availableAt))) {
     const cur = events[events.length - 1]
-    if (cur && s.date <= addDays(cur[cur.length - 1].date, gapDays)) cur.push(s)
+    if (cur && kstDate(s.availableAt) <= addDays(kstDate(cur[cur.length - 1].availableAt), gapDays)) cur.push(s)
     else events.push([s])
   }
   return events
@@ -155,29 +173,26 @@ export interface LabResult {
  */
 export function runLab(condRows: SeriesRow[], outcome: Point[], cond: ConditionSpec, out: OutcomeSpec, decisionAt: string): LabResult {
   const releases = firstReleases(condRows, decisionAt)
-  const signals = conditionSignals(releases, cond)
+  // 결과 지표 이력이 시작되기 전의 신호를 모두 첫 관측치에 연결하면 같은 경로를 여러 번 세게 된다.
+  const eligible = conditionChanges(releases, cond).filter((s) => {
+    const day = kstDate(s.availableAt)
+    return outcome.length && day >= outcome[0].date && day <= outcome[outcome.length - 1].date
+  })
+  const days = eligible.map((s) => kstDate(s.availableAt)).sort()
+  const commonStart = days[0] ?? null
+  const commonEnd = days.at(-1) ?? null
+  const signals = eligible.filter((s) => meetsThreshold(s, cond))
   // 연속 신호(직전 신호와 14일 이내)는 하나의 사건으로 병합
   const merged = mergeEvents(signals, EVENT_GAP_DAYS)
   const events = merged.map((ev) => ({ first: ev[0], count: ev.length, forward: forwardChange(outcome, ev[0].availableAt, out) }))
   const conditional = distribution(events.map((e) => e.forward?.change).filter((v): v is number => typeof v === 'number'))
-  // 조건 판정이 실제로 시작될 수 있는 첫 날짜(windowDays 경과 후)와 결과 지표 시작일의 교집합
-  const condTestableStart = releases.length ? addDays(releases[0].date, cond.windowDays) : null
-  const commonStart = condTestableStart && outcome.length ? (condTestableStart > outcome[0].date ? condTestableStart : outcome[0].date) : null
-  const commonEnd = releases.length && outcome.length ? (releases[releases.length - 1].date < outcome[outcome.length - 1].date ? releases[releases.length - 1].date : outcome[outcome.length - 1].date) : null
-  const base: number[] = []
-  if (commonStart && commonEnd) {
-    for (let i = 0; i < outcome.length; i++) {
-      const p = outcome[i]
-      if (p.date < commonStart || p.date > commonEnd) continue
-      const target = addDays(p.date, out.horizonDays)
-      if (outcome[outcome.length - 1].date < target) break
-      const end = onOrBefore(outcome, target)
-      if (!end || end.date <= p.date) continue
-      const c = change(p.value, end.value, out.diffUnit)
-      if (c !== null) base.push(c)
-    }
+  // 무조건 분포도 같은 발표 일정에서 출발한다. 한꺼번에 공개된 값은 결과 시작일별 한 번만 센다.
+  const base = new Map<string, number>()
+  for (const s of eligible) {
+    const forward = forwardChange(outcome, s.availableAt, out)
+    if (forward) base.set(forward.start, forward.change)
   }
-  return { signals: signals.length, events, conditional, baseline: distribution(base), commonStart, commonEnd }
+  return { signals: signals.length, events, conditional, baseline: distribution([...base.values()]), commonStart, commonEnd }
 }
 
 /** 조건 사양 비교용 키 (사전 고정 vs 사후 변경 판정) */

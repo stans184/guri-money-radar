@@ -3,11 +3,11 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { DataGate, PageTitle } from '../components/Layout'
 import { Badge, Button, Card, Details, SectionTitle, Segmented, TextInput } from '../components/ui'
-import { addDays, exactValue, onOrBefore, selectAsOf, type Point } from '../lib/compute'
+import { addDays, delta, onOrBefore, selectAsOf } from '../lib/compute'
 import { getCrisisWindows } from '../lib/data'
 import { usePersistentUi } from '../lib/hooks'
 import { formatDelta, formatValue } from '../lib/format'
-import { runLab, specKey, type ConditionSpec, type Direction, type OutcomeSpec } from '../lib/lab'
+import { kstDate, replayValues, runLab, specKey, type ConditionSpec, type Direction, type OutcomeSpec } from '../lib/lab'
 import { useApp } from '../lib/store'
 import { isDataCard, useSeries } from '../lib/useData'
 import type { CrisisWindows, DataCard } from '../lib/types'
@@ -70,6 +70,7 @@ interface ReplayDraft {
 }
 
 const HORIZON_DAYS = 91
+const REPLAY_WEEKS = [4, 8, 13]
 
 function endOfDayKst(date: string): string {
   return `${date}T23:59:59+09:00`
@@ -113,9 +114,9 @@ function BlindReplay() {
     const m = new Map(latest.map((p) => [p.date, p.value]))
     return known.filter((p) => windowStart && p.date >= windowStart).filter((p) => m.has(p.date) && Math.abs((m.get(p.date) ?? 0) - p.value) > 1e-9).map((p) => ({ date: p.date, then: p.value, now: m.get(p.date)! }))
   }, [d.revealed, latest, known, windowStart])
-  const base = validCutoff ? exactValue(latest, onOrBefore(latest, d.cutoff)?.date ?? d.cutoff) : null
-  const at = (days: number) => (validCutoff ? onOrBefore(latest, addDays(d.cutoff, days)) : null)
-  const delta = (p: Point | null) => (p && base && card ? (card.diff_unit === 'bp' ? (p.value - base.value) * 100 : card.diff_unit === '%' ? (p.value / base.value - 1) * 100 : p.value - base.value) : null)
+  const [base, ...future] = useMemo(() => file && validCutoff && d.revealed
+    ? replayValues(file.rows, d.cutoff, REPLAY_WEEKS.map((w) => w * 7), b.summary.decision_at)
+    : [], [file, validCutoff, d.revealed, d.cutoff, b.summary.decision_at])
 
   return (
     <>
@@ -173,16 +174,15 @@ function BlindReplay() {
               </div>
             ) : (
               <div className="mt-3 flex flex-col gap-2 text-sm">
+                <p>기준일 당시 마지막 관측값 {base ? `${base.date} · ${formatValue(base.value, card.unit, card.value_decimals)}` : '없음'}</p>
+                <p className="text-xs text-muted">아래 값은 각 시점의 한국 시각 자정 직전까지 공개된 자료입니다. 위 차트는 이후 정정도 반영합니다.</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {[
-                    ['4주 뒤', at(28)],
-                    ['8주 뒤', at(56)],
-                    ['13주 뒤', at(91)],
-                  ].map(([label, p]) => (
-                    <div key={label as string} className="rounded-xl bg-raised p-2">
-                      <div className="text-xs text-muted">{label as string}</div>
-                      <div className="num">{formatValue((p as Point | null)?.value, card.unit, card.value_decimals)}</div>
-                      <div className="num text-xs">{formatDelta(delta(p as Point | null), card.diff_unit)}</div>
+                  {future.map((p, i) => (
+                    <div key={REPLAY_WEEKS[i]} className="rounded-xl bg-raised p-2">
+                      <div className="text-xs text-muted">{REPLAY_WEEKS[i]}주 뒤</div>
+                      <div className="text-xs text-muted">{p?.date}</div>
+                      <div className="num">{formatValue(p?.value, card.unit, card.value_decimals)}</div>
+                      <div className="num text-xs">{formatDelta(p && base ? delta(p.value, base.value, card.unit, card.diff_unit) : null, card.diff_unit)}</div>
                     </div>
                   ))}
                 </div>
@@ -238,7 +238,7 @@ function ConditionLab() {
   const [runs, setRuns] = useState<LabRun[]>([])
   const condCard = cards.find((c) => c.id === form.condId) ?? cards[0]
   const outCard = cards.find((c) => c.id === form.outId) ?? cards[0]
-  const cond: ConditionSpec = { indicatorId: condCard?.id ?? '', windowDays: Number(form.window), direction: form.direction, threshold: Number(form.threshold) || 0, diffUnit: condCard?.diff_unit ?? 'bp' }
+  const cond: ConditionSpec = { indicatorId: condCard?.id ?? '', windowDays: Number(form.window), direction: form.direction, threshold: Math.abs(Number(form.threshold)), diffUnit: condCard?.diff_unit ?? 'bp' }
   const out: OutcomeSpec = { indicatorId: outCard?.id ?? '', horizonDays: Number(form.horizon), diffUnit: outCard?.diff_unit ?? 'bp' }
   const key = specKey(cond, out)
   const active = runs.find((r) => r.key === key)
@@ -283,7 +283,7 @@ function ConditionLab() {
           <IndicatorSelect label="이후 변화를 볼 지표" value={form.outId} cards={cards} onChange={(v) => setForm((f) => ({ ...f, outId: v }))} />
           <Segmented label="결과 시차" value={form.horizon} onChange={(v) => setForm((f) => ({ ...f, horizon: v }))} options={HORIZONS} />
           <div className="flex flex-wrap items-center gap-2">
-            <Button kind="primary" disabled={!!active || !condCard || !outCard} onClick={register}>
+            <Button kind="primary" disabled={!!active || !condCard || !outCard || !form.threshold.trim() || !Number.isFinite(cond.threshold)} onClick={register}>
               {active ? '고정된 조건' : seenResults ? '조건 고정 (사후 변경으로 기록)' : '조건 고정하고 결과 보기'}
             </Button>
             {active && <Badge tone={active.tag === 'pre_registered' ? 'ok' : 'warn'}>{active.tag === 'pre_registered' ? '분석 전 고른 조건' : '결과를 본 뒤 바꾼 조건'}</Badge>}
@@ -337,13 +337,13 @@ function ConditionLab() {
                   </tr>
                 </tbody>
               </table>
-              {result.events.length < 8 && <p className="rounded-xl bg-warn-soft p-2 text-warn">사건 수가 적어 일반화를 보류합니다. 아래 사건별 결과를 직접 확인하세요.</p>}
-              <p className="text-xs text-muted">무조건 분포의 표본은 서로 겹치는 구간이라 독립 표본 수보다 많아 보입니다. 상관이 인과를 뜻하지 않습니다.</p>
+              {result.conditional.n < 8 && <p className="rounded-xl bg-warn-soft p-2 text-warn">결과를 계산할 수 있는 사건 수가 적어 일반화를 보류합니다. 아래 사건별 결과를 직접 확인하세요.</p>}
+              <p className="text-xs text-muted">공통 기간은 두 지표의 자료가 있는 조건 확정일 기준입니다. 무조건 분포는 조건 충족 여부와 관계없이 모든 비교 가능한 발표를 사용하며, 결과 시작일이 같으면 한 번만 셉니다. 구간이 겹칠 수 있고 상관이 인과를 뜻하지 않습니다.</p>
               <Details summary={`사건별 결과 (${result.events.length})`}>
                 <ul className="num flex flex-col gap-1 text-xs">
                   {result.events.map((e) => (
                     <li key={e.first.date}>
-                      {e.first.date} 조건 {formatDelta(e.first.change, active.cond.diffUnit)}
+                      {e.first.date} 관측 · {kstDate(e.first.availableAt)} 확정 {formatDelta(e.first.change, active.cond.diffUnit)}
                       {e.count > 1 ? ` (연속 ${e.count}회)` : ''} → {e.forward ? `${e.forward.start}~${e.forward.end} ${formatDelta(e.forward.change, active.out.diffUnit)}` : '이후 자료 부족'}
                     </li>
                   ))}

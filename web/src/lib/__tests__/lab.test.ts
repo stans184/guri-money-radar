@@ -1,8 +1,52 @@
 import { describe, expect, it } from 'vitest'
-import { conditionSignals, distribution, firstReleases, forwardChange, mergeEvents, runLab } from '../lab'
+import { conditionSignals, distribution, firstReleases, forwardChange, mergeEvents, replayValues, runLab } from '../lab'
 import type { SeriesRow } from '../types'
 
 describe('lab computations', () => {
+  it('anchors blind replay to the last value available at each horizon, before subsequent revisions', () => {
+    const rows: SeriesRow[] = [
+      ['2099-01-01', 10, '2099-01-02T00:00:00Z', 0],
+      ['2099-01-01', 13, '2099-01-15T00:00:00Z', 0],
+      ['2099-01-08', 12, '2099-01-08T15:00:00Z', 0], // 1월 9일 00:00 KST
+      ['2099-02-01', 21, '2099-02-02T00:00:00Z', 0],
+      ['2099-02-01', 41, '2099-03-01T00:00:00Z', 0],
+    ]
+    const points = replayValues(rows, '2099-01-08', [28, 56], '2099-02-28T00:00:00Z')
+    expect(points.map((p) => p?.value)).toEqual([10, 21, undefined])
+  })
+
+  it('does not count old signals as repeated outcomes at the first available price', () => {
+    const rows: SeriesRow[] = [
+      ['2097-01-01', 1, '2097-01-02T00:00:00Z', 0],
+      ['2097-02-01', 20, '2097-02-02T00:00:00Z', 0],
+      ['2098-01-01', 40, '2098-01-02T00:00:00Z', 0],
+      ['2099-01-01', 60, '2099-01-10T00:00:00Z', 0],
+      ['2099-02-01', 60, '2099-02-06T00:00:00Z', 0],
+    ]
+    const dates = ['2099-01-01', '2099-01-11', '2099-02-08', '2099-03-08']
+    const outcome = dates.map((date, i) => ({ date, value: [100, 120, 125, 130][i], availableAt: '', backfill: false, revised: false }))
+    const r = runLab(rows, outcome, { indicatorId: 'c', windowDays: 28, direction: 'up', threshold: 10, diffUnit: 'k' },
+      { indicatorId: 'o', horizonDays: 28, diffUnit: 'k' }, '2099-03-10T00:00:00Z')
+    expect(r.signals).toBe(1)
+    expect(r.conditional).toMatchObject({ n: 1, median: 5 })
+    expect(r.events[0].forward?.start).toBe('2099-01-11')
+    expect(r.baseline.n).toBe(2)
+  })
+
+  it('groups events by confirmation time even for delayed, out-of-order observations', () => {
+    const delayed = { date: '2099-01-01', availableAt: '2099-03-01T00:00:00Z', change: 2 }
+    const early = { date: '2099-01-05', availableAt: '2099-01-06T00:00:00Z', change: 3 }
+    expect(mergeEvents([delayed, early], 14)).toEqual([[early], [delayed]])
+  })
+
+  it('treats an upward threshold as a magnitude even with a typed minus sign', () => {
+    const releases = [
+      { date: '2099-01-01', value: 10, availableAt: '2099-01-02T00:00:00Z' },
+      { date: '2099-01-29', value: 9, availableAt: '2099-01-30T00:00:00Z' },
+    ]
+    expect(conditionSignals(releases, { indicatorId: 'x', windowDays: 28, direction: 'up', threshold: -5, diffUnit: 'k' })).toEqual([])
+  })
+
   it('uses first-release values known at the time', () => {
     const rows: SeriesRow[] = [
       ['2099-01-03', 200, '2099-01-08T13:30:00Z', 0],
