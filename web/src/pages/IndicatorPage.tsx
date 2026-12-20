@@ -15,7 +15,7 @@ import { delta, onOrBefore, periodChange, periodStart, addDays, type Point } fro
 import { buildIndicatorBrief } from '../lib/aiBrief'
 import { formatDelta, formatKst, formatNumber, formatValue, MEASUREMENT_LABEL } from '../lib/format'
 import { PRECISION_LABEL, reasonLabel, RISK_DIRECTION_LABEL } from '../lib/status'
-import type { CatalogIndicator, DataCard, IndicatorCard, PartialCard, SourceLinkCard } from '../lib/types'
+import type { CatalogIndicator, DataCard, IndicatorCard, PartialCard, SourceLinkCard, Summary } from '../lib/types'
 
 const LineChart = lazy(() => import('../components/Chart'))
 
@@ -29,18 +29,19 @@ export function periodOptions(freq: string) {
 const PERIOD_LABEL: Record<string, string> = { '1w': '1주', '4w': '4주', '13w': '13주', '1m': '1개월', '3m': '3개월', '1y': '1년', '5y': '5년' }
 
 export default function IndicatorPage() {
+  const { indicatorId = '' } = useParams()
+  const b = useApp().bundle
   return (
     <DataGate>
-      <Indicator />
+      {b && <Indicator indicatorId={indicatorId} summary={b.summary} />}
     </DataGate>
   )
 }
 
-function Indicator() {
-  const { indicatorId = '' } = useParams()
+export function Indicator({ indicatorId, summary, questionId }: { indicatorId: string; summary: Summary; questionId?: string }) {
   const b = useApp().bundle!
   const now = useNow()
-  const card = b.summary.indicators.find((c) => c.id === indicatorId)
+  const card = summary.indicators.find((c) => c.id === indicatorId)
   const ind = b.catalog.indicators.find((i) => i.id === indicatorId)
   const [helpOpen, setHelpOpen] = useState(false)
   if (!card || !ind) return <p className="text-muted">이 스냅샷에 없는 지표입니다.</p>
@@ -50,7 +51,7 @@ function Indicator() {
       <div className="flex flex-col gap-4">
         <PageTitle sub={ind.plain_summary}>{ind.name}</PageTitle>
         <SourceLinkCardView card={card as SourceLinkCard} />
-        <AskAIPanel card={card} ind={ind} note="이 자료는 수치를 싣지 않으므로, 지표 설명·배경·출처 링크를 복사해 AI가 공식 출처에서 최신 값을 찾아보도록 합니다." />
+        <AskAIPanel card={card} ind={ind} summary={summary} note="이 자료는 수치를 싣지 않으므로, 지표 설명·배경·출처 링크를 복사해 AI가 공식 출처에서 최신 값을 찾아보도록 합니다." />
         <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
         <Card>
           <IndicatorHelpBody indicator={ind} catalog={b.catalog} />
@@ -58,7 +59,7 @@ function Indicator() {
       </div>
     )
   }
-  if (card.card_kind === 'partial_windows') return <PartialView card={card as PartialCard} ind={ind} />
+  if (card.card_kind === 'partial_windows') return <PartialView card={card} ind={ind} summary={summary} />
   if (!isDataCard(card)) {
     // 수치가 없는 데이터 카드(수집 실패 등): 오류 카드로 표시
     const failed = card as unknown as DataCard
@@ -68,7 +69,7 @@ function Indicator() {
         <ErrorCardView name={ind.name} state={failed.state}>
           <div className="mt-2 text-xs">다음 예정 {formatKst(failed.next_expected_at)}</div>
         </ErrorCardView>
-        <AskAIPanel card={card} ind={ind} note="이번에는 수치를 얻지 못했습니다. 지표 설명·배경·출처 링크를 복사해 AI가 출처에서 최신 값을 찾아보도록 합니다." />
+        <AskAIPanel card={card} ind={ind} summary={summary} note="이번에는 수치를 얻지 못했습니다. 지표 설명·배경·출처 링크를 복사해 AI가 출처에서 최신 값을 찾아보도록 합니다." />
         <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
         <Card>
           <IndicatorHelpBody indicator={ind} catalog={b.catalog} />
@@ -83,19 +84,19 @@ function Indicator() {
           {ind.name}
         </PageTitle>
         <div className="-mt-2 flex flex-wrap items-center justify-between gap-2">
-          <StateBadges card={card} now={now} release={ind.release} />
+          <StateBadges card={card} now={summary === b.summary ? now : new Date(summary.decision_at)} release={ind.release} />
           <Button onClick={() => setHelpOpen(true)} className="min-h-[36px] px-3 py-1.5 text-[0.8125rem]">
             도움말
           </Button>
         </div>
       </div>
-      <DataView card={card} ind={ind} />
+      <DataView key={card.id} card={card} ind={ind} summary={summary} questionId={questionId} />
       <IndicatorHelpSheet open={helpOpen} onClose={() => setHelpOpen(false)} indicator={ind} catalog={b.catalog} card={card} />
     </div>
   )
 }
 
-function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
+function DataView({ card, ind, summary, questionId }: { card: DataCard; ind: CatalogIndicator; summary: Summary; questionId?: string }) {
   const b = useApp().bundle!
   const [sp] = useSearchParams()
   const [depth, setDepth] = usePersistentUi<ReadDepth>('read_depth', 'easy')
@@ -111,14 +112,15 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
   const period = hasQueryPeriod ? linkPeriod : savedPeriod
   const setPeriod = hasQueryPeriod ? setLinkPeriod : setSavedPeriod
   const [selected, setSelected] = usePersistentUi<string | null>(`selected:${card.id}`, null)
-  const { points, loading, errors } = useSeries([card.id])
+  const { points, loading, errors } = useSeries([card.id], summary.decision_at)
   const pts = points[card.id] ?? []
   const p = opts.includes(period) ? period : opts[0]
-  const start = pts.length ? periodStart(pts[pts.length - 1].date, p) : null
-  const visible = useMemo(() => (start ? pts.filter((x) => x.date >= start) : pts), [pts, start])
   const change = periodChange(pts, p, card.unit, card.diff_unit)
+  // 목표일에 관측이 없으면 비교에 사용한 직전 관측일도 차트와 복사문에 포함한다.
+  const start = change?.startDate
+  const visible = useMemo(() => (start ? pts.filter((x) => x.date >= start) : pts), [pts, start])
   const questions = b.cases.indicator_questions.filter((q) => q.indicator_id === card.id)
-  const sharedQ = sp.get('q') ? questions.find((q) => q.id === sp.get('q')) : undefined
+  const sharedQ = questions.find((q) => q.id === (questionId ?? sp.get('q')))
   const selectedVisible = selected && visible.some((x) => x.date === selected) ? selected : null
   const [ask, setAsk] = useState<{ open: boolean; question: string | null }>({ open: false, question: null })
   const build: BriefBuilder = useCallback(
@@ -127,8 +129,8 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
         ind,
         card,
         catalog: b.catalog,
-        cards: b.summary.indicators,
-        summary: b.summary,
+        cards: summary.indicators,
+        summary,
         focus,
         period: p,
         points: visible,
@@ -138,7 +140,7 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
         appUrl: currentAppUrl(`/explore/${card.id}`),
         now: new Date(),
       }),
-    [ind, card, b, p, visible, selectedVisible, questions],
+    [ind, card, b, summary, p, visible, selectedVisible, questions],
   )
 
   const left = (
@@ -244,13 +246,13 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
 }
 
 /** 수치가 없는 화면(출처 링크·오류·월중 누계)에서도 같은 방식으로 AI 에 넘긴다 */
-function AskAIPanel({ card, ind, note }: { card: IndicatorCard; ind: CatalogIndicator; note: string }) {
+function AskAIPanel({ card, ind, summary, note }: { card: IndicatorCard; ind: CatalogIndicator; summary: Summary; note: string }) {
   const b = useApp().bundle!
   const questions = useMemo(() => b.cases.indicator_questions.filter((q) => q.indicator_id === card.id).map((q) => q.text), [b, card.id])
   const build: BriefBuilder = useCallback(
     (focus, question) =>
-      buildIndicatorBrief({ ind, card, catalog: b.catalog, cards: b.summary.indicators, summary: b.summary, focus, question, questions, appUrl: currentAppUrl(`/explore/${card.id}`), now: new Date() }),
-    [ind, card, b, questions],
+      buildIndicatorBrief({ ind, card, catalog: b.catalog, cards: summary.indicators, summary, focus, question, questions, appUrl: currentAppUrl(`/explore/${card.id}`), now: new Date() }),
+    [ind, card, b, summary, questions],
   )
   return (
     <Card>
@@ -418,7 +420,7 @@ function BaselineCheck({ points, card, period }: { points: Point[]; card: DataCa
   )
 }
 
-function PartialView({ card, ind }: { card: PartialCard; ind: CatalogIndicator }) {
+function PartialView({ card, ind, summary }: { card: PartialCard; ind: CatalogIndicator; summary: Summary }) {
   const b = useApp().bundle!
   return (
     <div className="flex flex-col gap-4">
@@ -454,7 +456,7 @@ function PartialView({ card, ind }: { card: PartialCard; ind: CatalogIndicator }
           {card.rule && <p className="mt-2 text-xs text-muted">{card.rule}</p>}
         </Card>
       )}
-      <AskAIPanel card={card} ind={ind} note="구간별 누계·전년 대비·배경을 복사해, 쓰고 있는 AI 앱에서 이어서 물어봅니다." />
+      <AskAIPanel card={card} ind={ind} summary={summary} note="구간별 누계·전년 대비·배경을 복사해, 쓰고 있는 AI 앱에서 이어서 물어봅니다." />
       <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
       <Card>
         <IndicatorHelpBody indicator={ind} catalog={b.catalog} />

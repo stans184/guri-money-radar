@@ -1,6 +1,6 @@
 // 공개 질문 링크로 열기: 해당 스냅샷이 보관 중이면 동일 시점으로, 만료면 사유 + 최신 자료 버튼 (AC-17)
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { DataGate } from '../components/Layout'
 import { Badge, Button, Card } from '../components/ui'
 import { getSnapshotSummary } from '../lib/data'
@@ -10,11 +10,13 @@ import { formatKst } from '../lib/format'
 import type { Summary } from '../lib/types'
 import CaseA from './CaseA'
 import CaseB from './CaseB'
+import { Indicator } from './IndicatorPage'
 
 export default function SharedQuestionPage() {
+  const location = useLocation()
   return (
     <DataGate>
-      <Shared />
+      <Shared key={location.pathname + location.search} />
     </DataGate>
   )
 }
@@ -75,7 +77,10 @@ function Shared() {
     const props = { lc, summary: s, decisionAt: s.decision_at, questionId: params.questionId, initialPeriod: params.period, sharedNotice: notice }
     return lc.id === 'case_b_semis_exports' ? <CaseB {...props} /> : <CaseA {...props} />
   }
-  // 지표 질문 링크는 해당 지표 화면으로 (기간·질문 ID를 함께 전달해 바로 이어서 볼 수 있게)
-  const next = new URLSearchParams({ p: params.period, q: params.questionId })
-  return <Navigate to={`/explore/${iq!.indicator_id}?${next.toString()}`} replace />
+  return (
+    <div className="flex flex-col gap-4">
+      {notice}
+      <Indicator indicatorId={iq!.indicator_id} summary={s} questionId={params.questionId} />
+    </div>
+  )
 }
