@@ -1,17 +1,20 @@
-// 지표 상세: 쉽게 보기 / 계산 확인 전환, 기간 전환, 차트(탭 고정·이전/다음·표 보기), 도움말, 근거 첨부
-import { lazy, Suspense, useMemo, useState } from 'react'
+// 지표 상세: 쉽게 보기 / 계산 확인 전환, 기간 전환, 차트(탭 고정·이전/다음·표 보기), 도움말, AI로 더 알아보기(복사)
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { DataGate, PageTitle, TwoPane } from '../components/Layout'
 import { BigValue, DeltaPill, DeltaText, ErrorCardView, SourceLinkCardView, StateBadges } from '../components/Status'
 import { BackgroundCard } from '../components/Background'
+import { AskAIButton, AskAISheet, currentAppUrl, type BriefBuilder } from '../components/AskAI'
+import { IconChevronRight, IconSparkle } from '../components/icons'
 import { IndicatorHelpBody, IndicatorHelpSheet } from '../components/IndicatorHelp'
-import { Badge, Button, Card, Details, InsetList, LinkButton, RowLink, SectionTitle, Segmented } from '../components/ui'
+import { Badge, Button, Card, Details, InsetList, RowLink, SectionTitle, Segmented } from '../components/ui'
 import { useApp } from '../lib/store'
 import { useNow, usePersistentUi } from '../lib/hooks'
 import { isDataCard, useSeries } from '../lib/useData'
 import { delta, onOrBefore, periodChange, periodStart, addDays, type Point } from '../lib/compute'
+import { buildIndicatorBrief } from '../lib/aiBrief'
 import { formatDelta, formatKst, formatNumber, formatValue, MEASUREMENT_LABEL } from '../lib/format'
-import type { CatalogIndicator, DataCard, PartialCard, SourceLinkCard } from '../lib/types'
+import type { CatalogIndicator, DataCard, IndicatorCard, PartialCard, SourceLinkCard } from '../lib/types'
 
 const LineChart = lazy(() => import('../components/Chart'))
 
@@ -46,6 +49,7 @@ function Indicator() {
       <div className="flex flex-col gap-4">
         <PageTitle sub={ind.plain_summary}>{ind.name}</PageTitle>
         <SourceLinkCardView card={card as SourceLinkCard} />
+        <AskAIPanel card={card} ind={ind} note="이 자료는 수치를 싣지 않으므로, 지표 설명·배경·출처 링크를 복사해 AI가 공식 출처에서 최신 값을 찾아보도록 합니다." />
         <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
         <Card>
           <IndicatorHelpBody indicator={ind} catalog={b.catalog} />
@@ -63,6 +67,7 @@ function Indicator() {
         <ErrorCardView name={ind.name} state={failed.state}>
           <div className="mt-2 text-xs">다음 예정 {formatKst(failed.next_expected_at)}</div>
         </ErrorCardView>
+        <AskAIPanel card={card} ind={ind} note="이번에는 수치를 얻지 못했습니다. 지표 설명·배경·출처 링크를 복사해 AI가 출처에서 최신 값을 찾아보도록 합니다." />
         <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
         <Card>
           <IndicatorHelpBody indicator={ind} catalog={b.catalog} />
@@ -102,6 +107,27 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
   const visible = useMemo(() => (start ? pts.filter((x) => x.date >= start) : pts), [pts, start])
   const change = periodChange(pts, p, card.unit, card.diff_unit)
   const questions = b.cases.indicator_questions.filter((q) => q.indicator_id === card.id)
+  const selectedVisible = selected && visible.some((x) => x.date === selected) ? selected : null
+  const [ask, setAsk] = useState<{ open: boolean; question: string | null }>({ open: false, question: null })
+  const build: BriefBuilder = useCallback(
+    (focus, question) =>
+      buildIndicatorBrief({
+        ind,
+        card,
+        catalog: b.catalog,
+        cards: b.summary.indicators,
+        summary: b.summary,
+        focus,
+        period: p,
+        points: visible,
+        selectedDate: selectedVisible,
+        question,
+        questions: questions.map((q) => q.text),
+        appUrl: currentAppUrl(`/explore/${card.id}`),
+        now: new Date(),
+      }),
+    [ind, card, b, p, visible, selectedVisible, questions],
+  )
 
   const left = (
     <>
@@ -135,12 +161,21 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
             <LineChart
               title={card.name}
               series={[{ id: card.id, name: card.short_name ?? card.name, unit: card.unit, decimals: card.value_decimals, points: visible }]}
-              selected={selected && visible.some((x) => x.date === selected) ? selected : null}
+              selected={selectedVisible}
               onSelect={setSelected}
               compareDates={change ? [change.startDate, change.endDate] : []}
             />
           </Suspense>
         )}
+        <div className="mt-4 border-t border-sep pt-4">
+          <Button kind="primary" className="w-full" onClick={() => setAsk({ open: true, question: null })} disabled={loading}>
+            <IconSparkle className="h-[18px] w-[18px]" />
+            AI로 더 알아보기
+          </Button>
+          <p className="mt-2 text-center text-xs leading-relaxed text-muted">
+            지금 보는 {PERIOD_LABEL[p]} 구간의 수치·고정한 날짜·배경을 복사해, 쓰고 있는 AI 앱에서 이어서 물어봅니다.
+          </p>
+        </div>
       </Card>
       {!loading && pts.length > 10 && <BaselineCheck points={pts} card={card} period={p} />}
       <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
@@ -149,37 +184,58 @@ function DataView({ card, ind }: { card: DataCard; ind: CatalogIndicator }) {
 
   const right = (
     <>
-      <Card>
-        <SectionTitle>근거를 일지에 첨부</SectionTitle>
-        <p className="mb-2 text-sm text-muted">지금 보고 있는 기준 시각·기간·값이 관찰 사실로 자동 첨부되고, 생각은 따로 적습니다.</p>
-        <div className="flex flex-wrap gap-2">
-          <LinkButton kind="primary" to={`/note/${card.id}?p=${p}`}>
-            이 근거로 한 줄 쓰기
-          </LinkButton>
-        </div>
-        {questions.length > 0 && (
-          <div className="mt-4">
-            <div className="mb-1.5 text-[0.8125rem] font-semibold text-muted">이 지표로 던질 질문</div>
-            <div className="overflow-hidden rounded-xl bg-raised">
-              <InsetList>
-                {questions.map((q) => (
-                  <li key={q.id}>
-                    <RowLink to={q.case_id ? `/case/${q.case_id}?q=${q.id}` : `/note/${card.id}?q=${q.id}&p=${p}`}>
-                      <span className="text-[0.9375rem] font-medium leading-snug">{q.text}</span>
+      {questions.length > 0 && (
+        <Card>
+          <SectionTitle>이 지표로 던질 질문</SectionTitle>
+          <p className="mb-2 text-sm text-muted">질문을 누르면 그 질문과 지금 차트 내용을 함께 복사합니다. 사례가 있는 질문은 사례로 먼저 연습할 수 있습니다.</p>
+          <div className="overflow-hidden rounded-xl bg-raised">
+            <InsetList>
+              {questions.map((q) => (
+                <li key={q.id}>
+                  <button type="button" onClick={() => setAsk({ open: true, question: q.text })} className="pressable flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left">
+                    <IconSparkle className="h-4 w-4 shrink-0 text-accent" />
+                    <span className="flex-1 text-[0.9375rem] font-medium leading-snug">{q.text}</span>
+                    <IconChevronRight className="h-4 w-4 shrink-0 text-muted/70" />
+                  </button>
+                  {q.case_id && (
+                    <RowLink to={`/case/${q.case_id}?q=${q.id}`} className="pl-11">
+                      <span className="text-[0.8125rem] font-semibold text-accent">사례로 먼저 연습하기</span>
                     </RowLink>
-                  </li>
-                ))}
-              </InsetList>
-            </div>
+                  )}
+                </li>
+              ))}
+            </InsetList>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
       <Card>
         <IndicatorHelpBody indicator={ind} catalog={b.catalog} card={card} />
       </Card>
     </>
   )
-  return <TwoPane left={left} right={right} />
+  return (
+    <>
+      <TwoPane left={left} right={right} />
+      <AskAISheet open={ask.open} onClose={() => setAsk((a) => ({ ...a, open: false }))} build={build} question={ask.question} />
+    </>
+  )
+}
+
+/** 수치가 없는 화면(출처 링크·오류·월중 누계)에서도 같은 방식으로 AI 에 넘긴다 */
+function AskAIPanel({ card, ind, note }: { card: IndicatorCard; ind: CatalogIndicator; note: string }) {
+  const b = useApp().bundle!
+  const questions = useMemo(() => b.cases.indicator_questions.filter((q) => q.indicator_id === card.id).map((q) => q.text), [b, card.id])
+  const build: BriefBuilder = useCallback(
+    (focus, question) =>
+      buildIndicatorBrief({ ind, card, catalog: b.catalog, cards: b.summary.indicators, summary: b.summary, focus, question, questions, appUrl: currentAppUrl(`/explore/${card.id}`), now: new Date() }),
+    [ind, card, b, questions],
+  )
+  return (
+    <Card>
+      <AskAIButton kind="primary" build={build} className="w-full" />
+      <p className="mt-2 text-center text-xs leading-relaxed text-muted">{note}</p>
+    </Card>
+  )
 }
 
 function EasyView({ card, ind, change, period }: { card: DataCard; ind: CatalogIndicator; change: ReturnType<typeof periodChange>; period: string }) {
@@ -376,6 +432,7 @@ function PartialView({ card, ind }: { card: PartialCard; ind: CatalogIndicator }
           {card.rule && <p className="mt-2 text-xs text-muted">{card.rule}</p>}
         </Card>
       )}
+      <AskAIPanel card={card} ind={ind} note="구간별 누계·전년 대비·배경을 복사해, 쓰고 있는 AI 앱에서 이어서 물어봅니다." />
       <BackgroundCard background={ind.background} name={ind.short_name ?? ind.name} />
       <Card>
         <IndicatorHelpBody indicator={ind} catalog={b.catalog} />

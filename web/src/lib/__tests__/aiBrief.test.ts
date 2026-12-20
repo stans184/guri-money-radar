@@ -1,0 +1,156 @@
+// 'AI로 더 알아보기' 복사 내용: 지금 보는 구간의 핵심이 담기고, 권리 제한 지표는 수치가 없으며, 투자 권유를 막는 조건이 붙는다
+import { describe, expect, it } from 'vitest'
+import { buildChangeBrief, buildIndicatorBrief, rangeStats, thinPoints } from '../aiBrief'
+import type { Point } from '../compute'
+import type { Catalog, CatalogIndicator, DataCard, SourceLinkCard, Summary } from '../types'
+
+function ind(id: string, extra: Partial<CatalogIndicator> = {}): CatalogIndicator {
+  return {
+    id,
+    name: `지표 ${id}`,
+    topic: 'rates',
+    phase: 1,
+    frequency: 'daily',
+    publication_policy: 'public_series',
+    measurement_type: 'ratio',
+    measures_what: '무엇을 재는지',
+    plain_summary: '한 줄 요약',
+    interpretation_limits: ['한계 하나'],
+    common_misreadings: ['오독 하나'],
+    pair_with_indicators: [],
+    unit: '%',
+    diff_unit: 'bp',
+    value_decimals: 2,
+    risk_direction: 'two_sided',
+    source: { provider: 'FRED', series_id: id.toUpperCase(), url: `https://fred.example/${id}` },
+    release: { kind: 'daily' },
+    background: { why: '왜 보는지 설명', key_points: ['핵심 하나'], episodes: ['2022년 사례'], refs: [{ label: '참고', url: 'https://ref.example' }] },
+    ...extra,
+  }
+}
+
+function pts(n: number, start = '2026-01-01', f = (i: number) => 4 + Math.sin(i / 5)): Point[] {
+  const out: Point[] = []
+  const d = new Date(start + 'T00:00:00Z')
+  for (let i = 0; i < n; i++) {
+    out.push({ date: d.toISOString().slice(0, 10), value: Math.round(f(i) * 100) / 100, availableAt: d.toISOString(), backfill: false, revised: false })
+    d.setUTCDate(d.getUTCDate() + 1)
+  }
+  return out
+}
+
+const summary = { decision_at: '2026-12-20T02:00:00Z', snapshot_id: 'snap_20261220T110000KST' }
+
+const dataCard: DataCard = {
+  id: 'dgs10',
+  name: '10년 명목금리',
+  frequency: 'daily',
+  unit: '%',
+  diff_unit: 'bp',
+  value_decimals: 2,
+  publication_policy: 'public_series',
+  card_kind: 'data',
+  state: { data_validity: 'valid', schedule_state: 'on_schedule' },
+  observation_date: '2026-12-18',
+  current_value: 4.15,
+  comparisons: { '28d': { label: '28일 전', target_date: '2026-11-20', compare_date: '2026-11-20', prev_value: 4.3, delta: -15, diff_unit: 'bp' } },
+}
+
+const linkCard: SourceLinkCard = {
+  id: 'vix',
+  name: 'VIX',
+  publication_policy: 'link_only',
+  card_kind: 'source_link',
+  state: { data_validity: 'restricted_link_only', schedule_state: 'on_schedule' },
+  source: { provider: 'Cboe', series_id: 'VIX', url: 'https://cboe.example/vix', rights_label: '출처 링크만' },
+}
+
+const catalog: Catalog = {
+  schema_version: '1',
+  rule_version: '1',
+  checked_at: '2026-12-20',
+  topics: [],
+  indicators: [ind('dgs10', { pair_with_indicators: ['vix'] }), ind('vix', { publication_policy: 'link_only' })],
+}
+
+describe('thinPoints', () => {
+  it('keeps every row for short ranges', () => {
+    const p = pts(63)
+    expect(thinPoints(p).rows).toHaveLength(63)
+    expect(thinPoints(p).note).toBeNull()
+  })
+
+  it('thins long ranges to at most 100 rows, keeping first and last', () => {
+    const p = pts(1300)
+    const { rows, note } = thinPoints(p)
+    expect(rows.length).toBeLessThanOrEqual(100)
+    expect(rows[0]).toBe(p[0])
+    expect(rows[rows.length - 1]).toBe(p[p.length - 1])
+    expect(note).toContain('1300')
+  })
+})
+
+describe('buildIndicatorBrief', () => {
+  it('carries the visible range, its high/low and the raw table', () => {
+    const p = pts(40, '2026-11-01', (i) => (i === 10 ? 5 : i === 20 ? 3 : 4))
+    const stats = rangeStats(p, '%', 'bp')!
+    expect(stats.max.date).toBe('2026-11-11')
+    const text = buildIndicatorBrief({ ind: catalog.indicators[0], card: dataCard, catalog, cards: [dataCard, linkCard], summary, focus: 'understand', period: '3m', points: p, selectedDate: '2026-11-21', question: '왜 내렸을까?' })
+    expect(text).toContain('지금 보고 있는 차트 (3개월)')
+    expect(text).toContain(`구간: ${p[0].date} ~ ${p[39].date} (관측 40개)`)
+    expect(text).toContain('최고 5.00% (2026-11-11)')
+    expect(text).toContain('최저 3.00% (2026-11-21)')
+    expect(text).toContain('화면에서 고정한 날짜: 2026-11-21')
+    expect(text).toContain('```csv')
+    expect(text).toContain('2026-11-11,5.00')
+    expect(text).toContain('특히 이 질문에 답해 주세요: “왜 내렸을까?”')
+    expect(text).toContain('28일 전 대비 (2026-11-20, 4.30%): −15bp')
+    expect(text).toContain('왜 보는지 설명')
+    expect(text).toContain('https://fred.example/dgs10')
+  })
+
+  it('always asks the AI not to give buy/sell advice or certain causes', () => {
+    for (const focus of ['understand', 'causes', 'history'] as const) {
+      const text = buildIndicatorBrief({ ind: catalog.indicators[0], card: dataCard, catalog, cards: [dataCard], summary, focus, points: pts(10) })
+      expect(text).toContain('매수·매도 추천, 가격·금리 예측, 투자 판단은 하지 말아 주세요.')
+      expect(text).toContain('원인을 단정하지 말고')
+      expect(text).not.toMatch(/매수하세요|매도하세요|사세요|파세요/)
+    }
+  })
+
+  it('never puts values for a link-only indicator, only the source link', () => {
+    const text = buildIndicatorBrief({ ind: catalog.indicators[1], card: linkCard, catalog, cards: [dataCard, linkCard], summary, focus: 'understand' })
+    expect(text).toContain('권리 제한')
+    expect(text).toContain('https://cboe.example/vix')
+    expect(text).not.toContain('```csv')
+    expect(text).not.toContain('관측:')
+    // 같이 보는 지표로 나올 때도 수치 없이 링크만
+    const pair = buildIndicatorBrief({ ind: catalog.indicators[0], card: dataCard, catalog, cards: [dataCard, linkCard], summary, focus: 'understand', points: pts(5) })
+    expect(pair).toMatch(/지표 vix: 권리 제한으로 수치 미제공 — 출처에서 직접 확인 https:\/\/cboe\.example\/vix/)
+  })
+})
+
+describe('buildChangeBrief', () => {
+  it('lists the headline and other changes with dates and deltas', () => {
+    const s = {
+      ...summary,
+      schema_version: '1',
+      rule_version: '1',
+      generated_at: summary.decision_at,
+      build_mode: 'public',
+      indicators: [dataCard],
+      series_ids: ['dgs10'],
+      diff_since_previous: {
+        previous_snapshot_id: 'snap_20261219T110000KST',
+        previous_decision_at: '2026-12-19T02:00:00Z',
+        headline: { indicator_id: 'dgs10', change_type: 'new_release', from_date: '2026-12-17', from_value: 4.1, to_date: '2026-12-18', to_value: 4.15, delta: 5, diff_unit: 'bp' },
+        changes: [{ indicator_id: 'dgs10', change_type: 'new_release', from_date: '2026-12-17', from_value: 4.1, to_date: '2026-12-18', to_value: 4.15, delta: 5, diff_unit: 'bp' }],
+      },
+      pipeline: { run_id: null, scheduled_at: null, validation_warnings: [] },
+    } as unknown as Summary
+    const text = buildChangeBrief({ summary: s, catalog, focus: 'causes' })
+    expect(text).toContain('가장 눈에 띄는 변화')
+    expect(text).toContain('2026-12-17 4.10% → 2026-12-18 4.15% (+5bp)')
+    expect(text).toContain('원인 찾기')
+  })
+})

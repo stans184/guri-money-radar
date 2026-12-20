@@ -123,11 +123,51 @@ export function IconClock({ className }: IconProps) {
   )
 }
 
-export function IconBook({ className }: IconProps) {
+export function IconBook({ className, filled }: IconProps) {
+  return (
+    <svg {...svgProps(className, filled)}>
+      <path
+        d="M12 6.2C10.4 4.9 8 4.4 4.5 4.5v13.4c3.5-.1 5.9.4 7.5 1.7 1.6-1.3 4-1.8 7.5-1.7V4.5c-3.5-.1-5.9.4-7.5 1.7z"
+        fill={filled ? 'currentColor' : 'none'}
+        fillOpacity={filled ? 0.18 : 0}
+      />
+      <path d="M12 6.2v13.4" />
+    </svg>
+  )
+}
+
+/** 반짝임 — 'AI로 더 알아보기' */
+export function IconSparkle({ className }: IconProps) {
+  return (
+    <svg {...svgProps(className, true)}>
+      <path d="M10 3.5l1.6 4.6a3 3 0 0 0 1.8 1.8L18 11.5l-4.6 1.6a3 3 0 0 0-1.8 1.8L10 19.5l-1.6-4.6a3 3 0 0 0-1.8-1.8L2 11.5l4.6-1.6a3 3 0 0 0 1.8-1.8z" fill="currentColor" fillOpacity={0.15} />
+      <path d="M18.5 2.8v3.4M16.8 4.5h3.4M19 16.5v2.6M17.7 17.8h2.6" />
+    </svg>
+  )
+}
+
+export function IconCopy({ className }: IconProps) {
   return (
     <svg {...svgProps(className)}>
-      <path d="M12 6.2C10.4 4.9 8 4.4 4.5 4.5v13.4c3.5-.1 5.9.4 7.5 1.7 1.6-1.3 4-1.8 7.5-1.7V4.5c-3.5-.1-5.9.4-7.5 1.7z" />
-      <path d="M12 6.2v13.4" />
+      <rect x="8.2" y="8.2" width="11.6" height="11.6" rx="2.4" />
+      <path d="M15.6 8.2V6.6a2.4 2.4 0 0 0-2.4-2.4H6.6a2.4 2.4 0 0 0-2.4 2.4v6.6a2.4 2.4 0 0 0 2.4 2.4h1.6" />
+    </svg>
+  )
+}
+
+export function IconShare({ className }: IconProps) {
+  return (
+    <svg {...svgProps(className)}>
+      <path d="M12 3.4v11.2M8.2 7.2L12 3.4l3.8 3.8" />
+      <path d="M8.4 10.2H7a2.4 2.4 0 0 0-2.4 2.4v5.6A2.4 2.4 0 0 0 7 20.6h10a2.4 2.4 0 0 0 2.4-2.4v-5.6a2.4 2.4 0 0 0-2.4-2.4h-1.4" />
+    </svg>
+  )
+}
+
+export function IconCheck({ className }: IconProps) {
+  return (
+    <svg {...svgProps(className, true)}>
+      <path d="M5 12.6l4.4 4.4L19 7.4" />
     </svg>
   )
 }
