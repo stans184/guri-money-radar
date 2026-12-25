@@ -2,7 +2,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { DataGate, PageTitle, TwoPane } from '../components/Layout'
-import { BigValue, DeltaPill, DeltaText, ErrorCardView, SourceLinkCardView, StateBadges } from '../components/Status'
+import { BigValue, DeltaPill, DeltaText, ErrorCardView, GaugeBar, SourceLinkCardView, StateBadges } from '../components/Status'
 import { BackgroundCard } from '../components/Background'
 import { AskAIButton, AskAISheet, currentAppUrl, type BriefBuilder } from '../components/AskAI'
 import { IconChevronRight, IconSparkle } from '../components/icons'
@@ -276,6 +276,12 @@ function EasyView({ card, ind, change, period }: { card: DataCard; ind: CatalogI
             {PERIOD_LABEL[period]} 전(<span className="num">{change.startDate ?? '—'}</span>)보다
           </span>
           <DeltaPill delta={change.delta} diffUnit={card.diff_unit} />
+        </div>
+      )}
+      {ind.reference_gauge && (
+        <div className="rounded-xl bg-raised p-3">
+          <div className="mb-1 text-xs font-semibold text-muted">참고 눈금 위치</div>
+          <GaugeBar value={card.current_value} gauge={ind.reference_gauge} unit={card.unit} decimals={card.value_decimals} />
         </div>
       )}
       {ind.unit_example && <p className="rounded-xl bg-raised p-3 text-sm leading-relaxed">{ind.unit_example}</p>}

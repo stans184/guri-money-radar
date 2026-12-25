@@ -235,6 +235,18 @@ export interface IndicatorBackground {
   refs: { label: string; url: string }[]
 }
 
+export interface ReferenceGaugeTick {
+  at: number
+  label: string
+}
+
+export interface ReferenceGauge {
+  min: number
+  max: number
+  ticks: ReferenceGaugeTick[]
+  note?: string
+}
+
 export interface CatalogIndicator {
   id: string
   name: string
@@ -262,6 +274,8 @@ export interface CatalogIndicator {
   value_decimals?: number
   formula_spec?: string | null
   risk_direction: RiskDirection
+  reference_bands?: string[]
+  reference_gauge?: ReferenceGauge
   derived_from?: string[]
   release_example?: string
   source: SourceJson

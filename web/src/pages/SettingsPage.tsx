@@ -5,7 +5,8 @@ import { InstallGuide } from '../components/Notices'
 import { Badge, Button, Card, Confirm, Details, ExternalLink, SectionTitle, useToast } from '../components/ui'
 import { deleteLegacy, exportLegacy, hasLegacyRecords, legacySummary, type LegacySummary } from '../lib/legacy'
 import { formatKst } from '../lib/format'
-import { useApp } from '../lib/store'
+import { SYNC_LABEL } from '../lib/status'
+import { getState, refresh, useApp } from '../lib/store'
 
 export default function SettingsPage() {
   return (
@@ -155,6 +156,20 @@ function RightsCard() {
 function AboutCard() {
   const app = useApp()
   const b = app.bundle
+  const [busy, setBusy] = useState(false)
+  const [toast, show] = useToast()
+  const checkNow = async () => {
+    setBusy(true)
+    try {
+      await refresh()
+      const sync = getState().syncState
+      if (sync === 'online_fresh') show('최신 공개 자료를 확인했습니다')
+      else if (sync === 'offline_cached') show(SYNC_LABEL.offline_cached)
+      else if (sync !== 'loading') show(SYNC_LABEL[sync], 'danger')
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <Card>
       <SectionTitle>앱 정보</SectionTitle>
@@ -181,7 +196,13 @@ function AboutCard() {
           </div>
         )}
       </dl>
+      <div className="mt-3">
+        <Button onClick={checkNow} disabled={busy}>
+          {busy ? '확인 중…' : '지금 자료 새로 확인'}
+        </Button>
+      </div>
       <p className="mt-2 text-xs text-muted">매수·매도 의견, 원인 단정, 종합 점수는 제공하지 않습니다. 투자 자문이 아닙니다.</p>
+      {toast}
     </Card>
   )
 }

@@ -3,6 +3,7 @@
 // 로컬 빌드는 link_only 카드에도 값이 들어 있다. 복사·공유 직전에 공개 정책을 다시 확인한다.
 import { delta as deltaOf, PERIODS, type Point } from './compute'
 import { FREQUENCY_LABEL, formatDelta, formatKst, formatValue, MEASUREMENT_LABEL } from './format'
+import { evaluateMacroChecklist, MACRO_PILLAR_IDS, MACRO_RESTRICTED_LINK_IDS } from './macroFrame'
 import { checksAt, DOMAIN_LABEL, reasonLabel, scheduleOf, SCHEDULE_LABEL } from './status'
 import type { Catalog, CatalogIndicator, DataCard, IndicatorCard, PartialCard, RiskDirection, Summary } from './types'
 
@@ -414,6 +415,55 @@ export function buildChangeBrief(x: { summary: Summary; catalog: Catalog; focus:
     subject: '이번에 바뀐 자료들',
     sections,
     basis: { decisionAt: summary.decision_at, snapshotId: summary.snapshot_id, appUrl: x.appUrl, now: x.now },
+  })
+}
+
+// ---------------------------------------------------------------- 오늘 화면: 거시 환경 4축 한눈에 보기
+export function buildMacroBrief(x: { summary: Summary; catalog: Catalog; focus: AiFocus; question?: string | null; appUrl?: string; now?: Date }): string {
+  const { summary, catalog } = x
+  const now = x.now ?? new Date()
+  const cards = new Map(summary.indicators.map((c) => [c.id, c]))
+  const inds = new Map(catalog.indicators.map((i) => [i.id, i]))
+  const pillarIds = [...MACRO_PILLAR_IDS, 'dfii10'] as const
+
+  const pillarLines = pillarIds.map((id) => {
+    const ind = inds.get(id)
+    const card = cards.get(id)
+    const base = cardLine(id, ind, card)
+    if (card?.card_kind !== 'data' || !canIncludeValues(ind, card) || card.current_value === undefined) return base
+    const sched = scheduleOf(card, now, ind?.release)
+    const p5 = card.percentiles?.pct_5y
+    const pctNote = p5 && typeof p5 === 'object' ? `, 5년 백분위 ${p5.value}` : ''
+    const schedNote = sched !== 'on_schedule' ? ` [${SCHEDULE_LABEL[sched]}]` : ''
+    return `${base}${pctNote}${schedNote}`
+  })
+
+  const checklist = evaluateMacroChecklist(cards, inds, now)
+  const CHECK_LABEL = { observed: '기준선 이상 관측', not_observed: '기준선 아래', unconfirmed: '미확인' } as const
+  const checkLines = [
+    `- 관측 충족: ${checklist.observedCount}/${checklist.total}${checklist.unconfirmedCount ? ` (미확인 ${checklist.unconfirmedCount}건)` : ''} — 고정 참고 기준선 점검이며 매매·현금 비중 지시가 아닙니다.`,
+    ...checklist.items.map(
+      (it) =>
+        `- ${it.label} (${it.ruleLabel}): ${CHECK_LABEL[it.status]} · 현재 ${it.observedText}${it.observationDate ? ` (${it.observationDate} 관측)` : ''}${it.reason ? ` — ${it.reason}` : ''}`,
+    ),
+  ]
+
+  const restrictedLines = MACRO_RESTRICTED_LINK_IDS.map((id) => cardLine(id, inds.get(id), cards.get(id)))
+
+  const sections: Section[] = [
+    { heading: '공개 거시 핵심 축 (금리 · 실질금리 · 달러 · 금융환경 · 고용)', lines: pillarLines },
+    { heading: '고정 참고 기준선 관측 체크리스트', lines: checkLines },
+    { heading: '함께 확인할 시장 지표 (공개본 출처 링크 전용 · 미확인)', lines: restrictedLines },
+  ]
+
+  return renderBrief({
+    title: '오늘의 거시 환경 4축 요약 — Guri Money Radar',
+    intro: '아래는 공개 거시 지표 4축(금리·달러·금융환경·고용)과 고정 참고 기준선 점검을 한눈에 정리한 학습용 메모입니다. 서로 엇갈리는 신호가 있는지 함께 비교해 주세요.',
+    question: x.question,
+    focus: x.focus,
+    subject: '오늘의 거시 환경 4축(금리·달러·금융환경·고용)',
+    sections,
+    basis: { decisionAt: summary.decision_at, snapshotId: summary.snapshot_id, appUrl: x.appUrl, now },
   })
 }
 

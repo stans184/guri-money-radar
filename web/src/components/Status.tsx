@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { CardState, ClientSyncState, IndicatorCard, SourceLinkCard } from '../lib/types'
+import type { CardState, ClientSyncState, IndicatorCard, ReferenceGauge, SourceLinkCard } from '../lib/types'
 import { reasonLabel, scheduleOf, SCHEDULE_LABEL, SYNC_LABEL, VALIDITY_LABEL, type ReleaseLike } from '../lib/status'
 import { DIRECTION_LABEL, direction, formatDelta, formatKst, formatNumber, formatValue } from '../lib/format'
 import { Badge, cx, ExternalLink } from './ui'
@@ -139,5 +139,67 @@ export function Sparkline({ points, className }: { points: [string, number][]; c
     <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={cx('overflow-visible', /\bw-/.test(className ?? '') ? '' : 'h-8 w-28', className)} aria-hidden>
       <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
     </svg>
+  )
+}
+
+function clampPct(value: number, min: number, max: number): number {
+  if (max <= min) return 0
+  return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100))
+}
+
+/** 참고 눈금 게이지 — 장기 범위와 참고 기준선을 한눈에 보여준다 (매매 기준 아님). */
+export function GaugeBar({
+  value,
+  gauge,
+  unit,
+  decimals = 2,
+  compact,
+  className,
+}: {
+  value: number | null | undefined
+  gauge: ReferenceGauge
+  unit: string
+  decimals?: number
+  compact?: boolean
+  className?: string
+}) {
+  const hasVal = value !== null && value !== undefined && Number.isFinite(value)
+  const pos = hasVal ? clampPct(value, gauge.min, gauge.max) : null
+  const outOfRange = hasVal && (value < gauge.min || value > gauge.max)
+  const tickSummary = gauge.ticks.map((t) => t.label).join(' · ')
+  return (
+    <div
+      role="meter"
+      aria-valuemin={gauge.min}
+      aria-valuemax={gauge.max}
+      aria-valuenow={hasVal ? value : undefined}
+      aria-label={`참고 눈금 ${gauge.min}~${gauge.max}, 현재 ${hasVal ? formatValue(value, unit, decimals) : '미확인'}${tickSummary ? `, 참고선 ${tickSummary}` : ''}`}
+      className={cx('flex flex-col gap-1', className)}
+    >
+      <div className="relative my-1 h-1.5 w-full rounded-full bg-fill">
+        {gauge.ticks.map((t) => {
+          const left = clampPct(t.at, gauge.min, gauge.max)
+          return <span key={`${t.at}-${t.label}`} aria-hidden className="absolute -top-0.5 h-2.5 w-[1.5px] -translate-x-1/2 rounded-full bg-muted/75" style={{ left: `${left}%` }} />
+        })}
+        {pos !== null && (
+          <span
+            aria-hidden
+            className={cx('absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface', outOfRange ? 'bg-warn' : 'bg-accent')}
+            style={{ left: `${pos}%` }}
+          />
+        )}
+      </div>
+      <div className="flex items-baseline justify-between gap-1 text-[0.6875rem] leading-tight text-muted">
+        <span className="num">{formatNumber(gauge.min, gauge.min % 1 === 0 ? 0 : 1)}</span>
+        {tickSummary && <span className="num truncate text-center">기준 {tickSummary}</span>}
+        <span className="num">{formatNumber(gauge.max, gauge.max % 1 === 0 ? 0 : 1)}</span>
+      </div>
+      {!compact && gauge.note && (
+        <p className="text-xs leading-relaxed text-muted">
+          {gauge.note}
+          {outOfRange && ' 현재 값은 참고 눈금 범위 밖에 있습니다.'}
+        </p>
+      )}
+    </div>
   )
 }

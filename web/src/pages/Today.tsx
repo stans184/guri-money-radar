@@ -3,18 +3,19 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { DataGate, PageTitle } from '../components/Layout'
-import { DeltaPill, SourceLinkCardView, Sparkline, StateBadges, ValueText } from '../components/Status'
-import { Badge, Button, Card, Details, GroupHeader, InsetList, LinkButton, RowLink, SectionTitle } from '../components/ui'
+import { DeltaPill, GaugeBar, SourceLinkCardView, Sparkline, StateBadges, ValueText } from '../components/Status'
+import { Badge, Button, Card, Details, ExternalLink, GroupHeader, InsetList, LinkButton, RowLink, SectionTitle } from '../components/ui'
 import { IconSparkle } from '../components/icons'
 import { InstallTip } from '../components/Notices'
 import { AskAISheet, currentAppUrl, type BriefBuilder } from '../components/AskAI'
 import { useApp } from '../lib/store'
-import { buildChangeBrief } from '../lib/aiBrief'
-import { CHANGE_TYPE_LABEL, formatKst } from '../lib/format'
+import { buildChangeBrief, buildMacroBrief } from '../lib/aiBrief'
+import { CHANGE_TYPE_LABEL, formatKst, formatNumber } from '../lib/format'
+import { evaluateMacroChecklist, MACRO_PILLAR_IDS, MACRO_RESTRICTED_LINK_IDS } from '../lib/macroFrame'
 import { checksAt, DOMAIN_LABEL, formatAlertReason, reasonLabel, scheduleOf } from '../lib/status'
 import { useNow } from '../lib/hooks'
 import { isDataCard, useCatalogMap, useCards } from '../lib/useData'
-import type { DiffChange, Summary } from '../lib/types'
+import type { CatalogIndicator, DataCard, DiffChange, IndicatorCard, Summary } from '../lib/types'
 
 export default function TodayPage() {
   return (
@@ -32,9 +33,11 @@ function Today() {
   const cards = useCards()
   const catalog = useCatalogMap()
   const [askOpen, setAskOpen] = useState(false)
+  const [macroAskOpen, setMacroAskOpen] = useState(false)
   const headline = s.diff_since_previous.headline
   const headlineQuestion = headline ? (b.cases.indicator_questions.find((q) => q.indicator_id === headline.indicator_id)?.text ?? null) : null
   const build: BriefBuilder = useCallback((focus, question) => buildChangeBrief({ summary: s, catalog: b.catalog, focus, question, appUrl: currentAppUrl('/'), now: new Date() }), [s, b.catalog])
+  const buildMacro: BriefBuilder = useCallback((focus, question) => buildMacroBrief({ summary: s, catalog: b.catalog, focus, question, appUrl: currentAppUrl('/'), now: new Date() }), [s, b.catalog])
 
   const waiting = useMemo(() => {
     return s.indicators
@@ -88,6 +91,8 @@ function Today() {
         </Details>
       )}
 
+      <MacroEnvironmentCard cards={cards} catalog={catalog} now={now} onAskAI={() => setMacroAskOpen(true)} />
+
       <section>
         <GroupHeader>확인 대기 · 갱신 누락 자료</GroupHeader>
         <Card className="overflow-hidden p-0">
@@ -122,7 +127,150 @@ function Today() {
       <InstallTip />
 
       <AskAISheet open={askOpen} onClose={() => setAskOpen(false)} build={build} question={headlineQuestion} initialFocus="causes" title="왜 달라졌을까? AI로 알아보기" />
+      <AskAISheet
+        open={macroAskOpen}
+        onClose={() => setMacroAskOpen(false)}
+        build={buildMacro}
+        question="금리·달러·금융환경·고용 네 축이 같은 방향을 가리키나요, 서로 엇갈리는 신호가 있나요?"
+        initialFocus="understand"
+        title="거시 환경 4축 AI로 알아보기"
+      />
     </div>
+  )
+}
+
+function MacroEnvironmentCard({
+  cards,
+  catalog,
+  now,
+  onAskAI,
+}: {
+  cards: Map<string, IndicatorCard>
+  catalog: Map<string, CatalogIndicator>
+  now: Date
+  onAskAI: () => void
+}) {
+  const checklist = useMemo(() => evaluateMacroChecklist(cards, catalog, now), [cards, catalog, now])
+  const checkTone = checklist.observedCount >= 2 ? 'warn' : checklist.unconfirmedCount === checklist.total ? 'neutral' : 'ok'
+  return (
+    <Card>
+      <SectionTitle
+        hint={
+          <Badge tone={checkTone}>
+            기준선 관측 {checklist.observedCount}/{checklist.total}
+            {checklist.unconfirmedCount > 0 ? ` · 미확인 ${checklist.unconfirmedCount}` : ''}
+          </Badge>
+        }
+      >
+        거시 환경 한눈에 보기
+      </SectionTitle>
+      <p className="mb-3 text-xs leading-relaxed text-muted">
+        금리·달러·금융환경·고용 네 축을 나란히 놓고 서로 엇갈리는 날을 확인합니다. 하루 등락보다 여러 주 흐름을 비교하세요.
+      </p>
+
+      <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+        {MACRO_PILLAR_IDS.map((id) => {
+          const ind = catalog.get(id)
+          const card = cards.get(id)
+          const ok = card && isDataCard(card) && card.publication_policy === 'public_series' && card.current_value !== undefined
+          const d = ok ? (card as DataCard) : null
+          const cmpKey = d?.frequency === 'daily' ? '28d' : '4w'
+          const cmp = d?.comparisons?.[cmpKey]
+          const p5 = d?.percentiles?.pct_5y
+          const p5Val = p5 && typeof p5 === 'object' ? p5.value : null
+          return (
+            <Link
+              key={id}
+              to={`/explore/${id}`}
+              className="pressable flex flex-col justify-between gap-2 rounded-xl bg-raised p-3 no-underline"
+            >
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[0.8125rem] font-semibold leading-snug">{ind?.short_name ?? ind?.name ?? id}</span>
+                {d?.observation_date && (
+                  <span className="num text-[0.6875rem] text-muted">
+                    {d.observation_date}
+                    {cmp ? ` · ${cmp.label} 대비` : ''}
+                  </span>
+                )}
+              </div>
+
+              {d ? (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-1">
+                    <ValueText value={d.current_value} unit={d.unit} decimals={d.value_decimals} className="text-[1.0625rem]" />
+                    {cmp && <DeltaPill delta={cmp.delta} diffUnit={d.diff_unit} className="px-1.5 py-[2px] text-[0.75rem]" />}
+                  </div>
+                  {ind?.reference_gauge ? (
+                    <GaugeBar value={d.current_value} gauge={ind.reference_gauge} unit={d.unit} decimals={d.value_decimals} compact />
+                  ) : p5Val !== null ? (
+                    <div className="flex flex-col gap-1">
+                      <div className="relative my-1 h-1.5 w-full rounded-full bg-fill">
+                        <span aria-hidden className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-surface" style={{ left: `${Math.max(0, Math.min(100, p5Val))}%` }} />
+                      </div>
+                      <div className="flex justify-between text-[0.6875rem] text-muted">
+                        <span>5년 백분위</span>
+                        <span className="num font-semibold">{formatNumber(p5Val, 0)} / 100</span>
+                      </div>
+                    </div>
+                  ) : null}
+                  <StateBadges card={d} now={now} compact release={ind?.release} />
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1 py-1">
+                  <span className="text-sm font-semibold text-muted">미확인</span>
+                  {card && <StateBadges card={card} now={now} compact release={ind?.release} />}
+                </div>
+              )}
+            </Link>
+          )
+        })}
+      </div>
+
+      <div className="mt-3">
+        <Details summary="고정 참고 기준선 점검 (4개 조건 · 매매 기준 아님)">
+          <ul className="flex flex-col gap-1.5">
+            {checklist.items.map((it) => (
+              <li key={it.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
+                <Link to={`/explore/${it.indicatorId}`} className="font-semibold text-ink no-underline hover:underline">
+                  {it.label} <span className="font-normal text-muted">({it.ruleLabel})</span>
+                </Link>
+                <span className="flex items-center gap-1.5">
+                  <span className="num text-muted">{it.observedText}</span>
+                  <Badge tone={it.status === 'observed' ? 'warn' : it.status === 'unconfirmed' ? 'neutral' : 'ok'}>
+                    {it.status === 'observed' ? '관측됨' : it.status === 'unconfirmed' ? '미확인' : '기준선 아래'}
+                  </Badge>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            기준선은 자주 바꾸지 않고 흐름을 비교하기 위한 참고 눈금입니다. 갱신 누락·수집 실패·이력 부족 항목은 추정하지 않고 ‘미확인’으로 표시합니다.
+          </p>
+        </Details>
+      </div>
+
+      <div className="mt-3 rounded-xl border border-dashed border-accent/35 bg-link-soft/70 p-2.5">
+        <div className="mb-1.5 text-[0.75rem] font-semibold text-muted">함께 볼 시장 지표 (권리 제한 · 공개본 미확인 → 원 출처에서 직접 확인)</div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          {MACRO_RESTRICTED_LINK_IDS.map((id) => {
+            const ind = catalog.get(id)
+            if (!ind) return null
+            return (
+              <ExternalLink key={id} href={ind.source.url} className="text-xs">
+                {ind.short_name ?? ind.name}
+              </ExternalLink>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="mt-3">
+        <Button onClick={onAskAI} className="w-full">
+          <IconSparkle className="h-[18px] w-[18px]" />
+          거시 환경 4축 한 번에 AI에게
+        </Button>
+      </div>
+    </Card>
   )
 }
 

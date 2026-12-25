@@ -1,6 +1,6 @@
 // 'AI로 더 알아보기' 복사 내용: 지금 보는 구간의 핵심이 담기고, 권리 제한 지표는 수치가 없으며, 투자 권유를 막는 조건이 붙는다
 import { describe, expect, it } from 'vitest'
-import { buildChangeBrief, buildIndicatorBrief, rangeStats, thinPoints } from '../aiBrief'
+import { buildChangeBrief, buildIndicatorBrief, buildMacroBrief, rangeStats, thinPoints } from '../aiBrief'
 import type { Point } from '../compute'
 import type { Catalog, CatalogIndicator, DataCard, SourceLinkCard, Summary } from '../types'
 
@@ -214,5 +214,66 @@ describe('buildChangeBrief', () => {
     expect(text).toContain('- 신용: 악화 미관측')
     expect(text).toContain('- 고용: 아직 확인되지 않음 (다음 발표 대기 중)')
     expect(text).toContain('- 실적: 아직 확인되지 않음 (공개본 출처 링크 전용)')
+  })
+})
+
+describe('buildMacroBrief', () => {
+  it('assembles public macro pillars and checklist while withholding restricted local values', () => {
+    const dtwexbgs: DataCard = {
+      ...dataCard,
+      id: 'dtwexbgs',
+      name: '미국 광의 달러인덱스 (연준 H.10)',
+      short_name: '광의 달러인덱스',
+      unit: '지수',
+      diff_unit: '%',
+      current_value: 126.4,
+      percentiles: { pct_5y: { value: 85.2, window: '5y', n: 1250 } },
+    }
+    const dfii10: DataCard = { ...dataCard, id: 'dfii10', name: '10년 실질금리', current_value: 2.65 }
+    const nfci: DataCard = { ...dataCard, id: 'nfci', name: 'NFCI', frequency: 'weekly', unit: '지수', diff_unit: 'pt', value_decimals: 3, current_value: -0.35 }
+    const ic4wsa: DataCard = { ...dataCard, id: 'ic4wsa', name: '실업수당 청구', frequency: 'weekly', unit: '건', diff_unit: '건', value_decimals: 0, current_value: 215000 }
+    const localHy: DataCard = { ...dataCard, id: 'hy_oas', publication_policy: 'link_only', current_value: 4.91 }
+    const macroCatalog: Catalog = {
+      ...catalog,
+      indicators: [
+        ind('dgs10'),
+        ind('dfii10'),
+        ind('dtwexbgs', { unit: '지수', diff_unit: '%' }),
+        ind('nfci', { frequency: 'weekly', unit: '지수', diff_unit: 'pt', value_decimals: 3 }),
+        ind('ic4wsa', { frequency: 'weekly', unit: '건', diff_unit: '건', value_decimals: 0 }),
+        ind('vix', { publication_policy: 'link_only' }),
+        ind('hy_oas', { publication_policy: 'link_only' }),
+        ind('sp500', { publication_policy: 'link_only' }),
+        ind('btc_usd', { publication_policy: 'link_only' }),
+      ],
+    }
+    const s = {
+      ...summary,
+      schema_version: '1',
+      rule_version: '1',
+      generated_at: summary.decision_at,
+      build_mode: 'local',
+      indicators: [dataCard, dfii10, dtwexbgs, nfci, ic4wsa, localVix, localHy],
+      series_ids: ['dgs10', 'dfii10', 'dtwexbgs', 'nfci', 'ic4wsa'],
+      diff_since_previous: { previous_snapshot_id: null, previous_decision_at: null, headline: null, changes: [] },
+      checks: {
+        volatility: {},
+        co_deterioration: { domains: {}, causal_conclusion: null, notice: '' },
+        alert: { status: 'cleared', shown_status: 'cleared', reasons: [], previous_valid: null, name: '', inputs: [] },
+      },
+      pipeline: { run_id: null, scheduled_at: null, validation_warnings: [] },
+    } as unknown as Summary
+
+    const text = buildMacroBrief({ summary: s, catalog: macroCatalog, focus: 'understand', now: new Date('2026-12-20T03:00:00Z') })
+    expect(text).toContain('오늘의 거시 환경 4축 요약')
+    expect(text).toContain('관측 충족: 2/4')
+    expect(text).toContain('126.40 지수')
+    expect(text).toContain('5년 백분위 85.2')
+    expect(text).toContain('매수·매도 추천, 가격·금리 예측, 투자 판단은 하지 말아 주세요.')
+    // 로컬 빌드의 권리 제한 값은 절대 복사문에 나오지 않는다
+    expect(text).not.toContain('87.65')
+    expect(text).not.toContain('4.91')
+    expect(text).toContain('https://fred.example/vix')
+    expect(text).toContain('https://fred.example/hy_oas')
   })
 })

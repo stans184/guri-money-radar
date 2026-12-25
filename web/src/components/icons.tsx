@@ -152,3 +152,12 @@ export function IconCheck({ className }: IconProps) {
     </svg>
   )
 }
+
+export function IconRefresh({ className }: IconProps) {
+  return (
+    <svg {...svgProps(className)} strokeWidth={2}>
+      <path d="M20 11a8 8 0 1 0 2 5.3" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  )
+}

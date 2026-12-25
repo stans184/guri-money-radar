@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router'
-import { setSwUpdateReady, useApp } from '../lib/store'
+import { refresh, setSwUpdateReady, useApp } from '../lib/store'
 import { applyWaitingUpdate } from '../lib/serviceWorker'
 import { formatKst } from '../lib/format'
 import { useKeyboardInset } from '../lib/hooks'
 import { SYNC_LABEL } from '../lib/status'
 import type { ClientSyncState } from '../lib/types'
 import { Button, cx } from './ui'
-import { IconBook, IconChevronLeft, IconExplore, IconGear, IconToday } from './icons'
+import { IconBook, IconChevronLeft, IconExplore, IconGear, IconRefresh, IconToday } from './icons'
 
 const TABS = [
   { to: '/', label: '오늘', Icon: IconToday, end: true },
@@ -66,7 +66,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           {app.swUpdateReady && <UpdateBanner />}
         </header>
 
-        <main className="page-pad safe-x flex-1 pt-1">{children}</main>
+        <main className="page-pad safe-x flex-1 pt-1">
+          {children}
+          <footer className="mt-8 border-t border-sep/60 pt-3 text-center text-[0.75rem] leading-relaxed text-muted">
+            공개 경제 자료 정리 · 투자 자문·매매 추천이 아닙니다 · 모든 수치의 기준일과 원 출처를 확인하세요.
+          </footer>
+        </main>
 
         <nav aria-label="주요 메뉴" className="hide-on-keyboard safe-bottom material-bar hairline-t fixed inset-x-0 bottom-0 z-40">
           <ul className="mx-auto grid max-w-[720px] grid-cols-3">
@@ -128,28 +133,48 @@ const SHORT_SYNC: Record<ClientSyncState, string> = {
   no_cache: '자료 없음',
 }
 
-/** 기준 시각 + 연결 상태 (색 점과 문구를 함께 표시) */
+/** 기준 시각 + 연결 상태 + 탭하여 수동 새로고침 (색 점과 문구를 함께 표시) */
 function StatusPill({ state, decisionAt }: { state: ClientSyncState | 'loading'; decisionAt?: string }) {
+  const [busy, setBusy] = useState(false)
   if (state === 'loading') return <span className="px-2 text-xs text-muted">불러오는 중</span>
   const short = decisionAt ? formatShortKst(decisionAt) : null
   const label = SHORT_SYNC[state]
+  const onRefresh = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <span
-      role="status"
-      className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-full bg-fill px-2.5 py-1 text-xs font-semibold"
-      aria-label={`${SYNC_LABEL[state]}, 기준 시각 ${formatKst(decisionAt)}`}
+    <button
+      type="button"
+      onClick={onRefresh}
+      disabled={busy}
+      className="press-dim relative inline-flex max-w-[12.5rem] items-center gap-1.5 rounded-full bg-fill px-2.5 py-1 text-xs font-semibold after:absolute after:inset-x-0 after:top-[calc(50%-22px)] after:bottom-[calc(50%-22px)] after:content-['']"
+      aria-label={`${SYNC_LABEL[state]}, 기준 시각 ${formatKst(decisionAt)}. 누르면 최신 공개 자료를 다시 확인합니다.`}
+      title="눌러서 최신 공개 자료 다시 확인"
     >
       <span aria-hidden className={cx('h-2 w-2 shrink-0 rounded-full', DOT[state])} />
       <span className="truncate" aria-hidden>
-        {label && <span className={state === 'no_cache' ? 'text-danger' : 'text-warn'}>{label}</span>}
-        {label && short && ' · '}
-        {short ? (
+        {busy ? (
+          '확인 중…'
+        ) : (
           <>
-            기준 <span className="num">{short}</span>
+            {label && <span className={state === 'no_cache' ? 'text-danger' : 'text-warn'}>{label}</span>}
+            {label && short && ' · '}
+            {short ? (
+              <>
+                기준 <span className="num">{short}</span>
+              </>
+            ) : null}
           </>
-        ) : null}
+        )}
       </span>
-    </span>
+      <IconRefresh className={cx('h-3.5 w-3.5 shrink-0 text-muted', busy && 'animate-spin')} />
+    </button>
   )
 }
 
