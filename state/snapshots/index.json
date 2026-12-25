@@ -89,6 +89,10 @@
     {
       "snapshot_id": "snap_20261226T041717KST",
       "decision_at": "2026-12-26T04:17:17+09:00"
+    },
+    {
+      "snapshot_id": "snap_20261226T042027KST",
+      "decision_at": "2026-12-26T04:20:27+09:00"
     }
   ]
 }
