@@ -44,6 +44,8 @@ def test_background_is_published_in_public_catalog():
     pub = public_catalog(catalog)
     by_id = {i["id"]: i for i in pub["indicators"]}
     assert by_id["t10y2y"]["background"]["why"]
+    assert by_id["dtwexbgs"]["background"]["why"]
+    assert by_id["dgs10"]["reference_gauge"]["ticks"]
     # 권리 제한 지표도 배경 설명(메타데이터)은 싣되 값 필드는 여전히 없다
     assert by_id["vix"]["background"]["refs"]
     assert "current_value" not in by_id["vix"]

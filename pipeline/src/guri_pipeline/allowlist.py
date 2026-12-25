@@ -41,6 +41,7 @@ PUBLIC_META_KEYS = (
     "formula_spec",
     "risk_direction",
     "reference_bands",
+    "reference_gauge",
     "derived_from",
     "release_example",
     "required_for_alerts",

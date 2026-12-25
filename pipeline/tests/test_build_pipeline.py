@@ -38,6 +38,9 @@ def test_public_tree_has_no_restricted_values(built):
     hy = next(c for c in summary["indicators"] if c["id"] == "hy_oas")
     assert hy["card_kind"] == "source_link" and "current_value" not in hy
     assert not (out / "series" / "hy_oas.json").exists()
+    dollar = next(c for c in summary["indicators"] if c["id"] == "dtwexbgs")
+    assert dollar["card_kind"] == "data" and dollar["current_value"] is not None
+    assert (out / "series" / "dtwexbgs.json").exists()
 
 
 def test_snapshot_index_and_atomic_switch_fields(built):

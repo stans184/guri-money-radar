@@ -24,6 +24,7 @@ SPECS: dict[str, dict] = {
     "dfii10": dict(base=2.2, vol=0.035, decimals=2, freq="bd"),
     "dgs2": dict(base=4.0, vol=0.05, decimals=2, freq="bd"),
     "rrpontsyd": dict(base=60.0, vol=6.0, decimals=3, freq="bd", floor=0.0),
+    "dtwexbgs": dict(base=122.0, vol=0.45, decimals=2, freq="bd"),
     "dexkous": dict(base=1400.0, vol=6.0, decimals=2, freq="bd"),
     "dcoilwtico": dict(base=70.0, vol=1.1, decimals=2, freq="bd"),
     "ic4wsa": dict(base=220000.0, vol=2500.0, decimals=0, freq=5, revise=900.0),

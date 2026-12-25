@@ -133,6 +133,22 @@
         { "label": "연준 FEDS 노트 — Don't Fear the Yield Curve (2018)", "url": "https://www.federalreserve.gov/econres/notes/feds-notes/dont-fear-the-yield-curve-20180628.htm" }
       ]
     },
+    "dtwexbgs": {
+      "why": "미국과 실제로 교역 비중이 큰 26개 경제권 통화(유로·엔·위안·멕시코 페소·한국 원화·대만 달러 등 포함)에 대해 미국 달러의 가치를 무역 비중으로 가중 평균한 지수입니다. 달러 강세는 해외 차입자의 달러 조달 부담과 미국 다국적 기업의 해외 매출 환산, 신흥국 환율(원·달러 포함)에 두루 영향을 주어 금리와 함께 글로벌 금융 여건을 읽는 핵심 축으로 쓰입니다.",
+      "key_points": [
+        "언론에서 자주 쓰는 ICE 달러인덱스(DXY)는 6개 선진국 통화만 담고 유로 비중이 절반을 넘지만, 연준 광의 지수(DTWEXBGS)는 26개 교역국 통화를 상품·서비스 교역 비중에 따라 매년 갱신합니다.",
+        "2006년 1월 평균을 100으로 둔 지수이므로 ICE DXY의 기준선(예: 100·105)과 숫자를 직접 비교하지 말고, 광의 지수 자체의 추세와 5년 백분위로 읽어야 합니다.",
+        "매주 월요일 오후(미 동부) 연준 H.10 발표로 직전 주 일별 값이 한꺼번에 갱신되므로 하루 단위 급등락보다 몇 주 단위의 흐름과 10년물 금리 방향을 나란히 확인하는 편이 유용합니다."
+      ],
+      "episodes": [
+        "2022년 연준의 빠른 기준금리 인상과 글로벌 위험 회피가 겹치며 광의 달러인덱스가 128선을 넘어 2006년 집계 기준 최고 수준을 기록했고, 같은 시기 원·달러 환율도 크게 올랐습니다."
+      ],
+      "refs": [
+        { "label": "연준 FEDS 노트 — 연준 달러인덱스 개편 설명 (2019)", "url": "https://www.federalreserve.gov/econres/notes/feds-notes/revisions-to-the-federal-reserve-dollar-indexes-20190115.htm" },
+        { "label": "연준 — H.10 환율 통계", "url": "https://www.federalreserve.gov/releases/h10/" },
+        { "label": "FRED — DTWEXBGS 시계열", "url": "https://fred.stlouisfed.org/series/DTWEXBGS" }
+      ]
+    },
     "walcl": {
       "why": "연준이 국채·주택저당증권(MBS)을 사들이면(양적완화) 늘고, 만기가 돌아와도 재투자하지 않으면(양적긴축) 줄어드는 잔액입니다. 연준 자산 변화는 은행 지급준비금과 시장 유동성 여건에 영향을 주기 때문에 금융시장의 '돈의 양'을 가늠하는 지표로 널리 쓰입니다.",
       "key_points": [

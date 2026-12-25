@@ -52,12 +52,21 @@
         "금리 상승 = 인플레이션 우려 상승으로 바로 해석한다.",
         "%와 %p, bp 단위를 섞어 변화폭을 과장하거나 축소한다."
       ],
-      "pair_with_indicators": ["dfii10", "t10yie", "dgs2"],
+      "pair_with_indicators": ["dfii10", "t10yie", "dgs2", "dtwexbgs"],
       "unit": "%",
       "diff_unit": "bp",
       "value_decimals": 2,
       "formula_spec": null,
       "risk_direction": "context_dependent",
+      "reference_gauge": {
+        "min": 2.5,
+        "max": 6.0,
+        "ticks": [
+          { "at": 4.5, "label": "4.5%" },
+          { "at": 5.0, "label": "5.0%" }
+        ],
+        "note": "장기 참고 눈금(2.5~6.0%). 4.5%·5.0%는 시장에서 자주 거론되는 참고 기준선이며 매매 기준이 아니다."
+      },
       "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
@@ -101,6 +110,16 @@
       "value_decimals": 2,
       "formula_spec": null,
       "risk_direction": "context_dependent",
+      "reference_gauge": {
+        "min": -1.0,
+        "max": 3.5,
+        "ticks": [
+          { "at": 0.0, "label": "0%" },
+          { "at": 2.0, "label": "2.0%" },
+          { "at": 2.5, "label": "2.5%" }
+        ],
+        "note": "장기 참고 눈금(−1.0~3.5%). 0%는 마이너스·플러스 경계, 2.0%·2.5%는 최근 고금리 구간 참고선이다."
+      },
       "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
       "required_for_alerts": false
     },
@@ -236,6 +255,14 @@
       "value_decimals": 3,
       "formula_spec": null,
       "risk_direction": "higher_is_riskier",
+      "reference_gauge": {
+        "min": -1.0,
+        "max": 1.0,
+        "ticks": [
+          { "at": 0.0, "label": "0 (장기 평균)" }
+        ],
+        "note": "참고 눈금(−1.0~+1.0). 0은 1971년 이후 평균이며 양수는 평균보다 긴축적, 음수는 완화적 구간이다."
+      },
       "release": { "kind": "weekly_offset", "offset_days": 5, "local_time": "07:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 36 },
       "required_for_alerts": true,
       "alert_role": "credit"
@@ -359,7 +386,69 @@
       "value_decimals": 2,
       "formula_spec": "DGS10 - DGS2",
       "risk_direction": "context_dependent",
+      "reference_gauge": {
+        "min": -1.2,
+        "max": 2.0,
+        "ticks": [
+          { "at": 0.0, "label": "0%p (역전 경계)" }
+        ],
+        "note": "참고 눈금(−1.2~2.0%p). 0%p 아래는 단기 금리가 더 높은 장단기 역전 구간을 뜻한다."
+      },
       "release": { "kind": "daily_next_bd", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 3, "grace_hours": 36 },
+      "required_for_alerts": false
+    },
+    {
+      "id": "dtwexbgs",
+      "name": "미국 광의 달러인덱스 (연준 H.10)",
+      "short_name": "광의 달러인덱스",
+      "topic": "rates_liquidity",
+      "phase": 2,
+      "frequency": "daily",
+      "source": {
+        "provider": "FRED · Board of Governors of the Federal Reserve System (H.10)",
+        "series_id": "DTWEXBGS",
+        "url": "https://fred.stlouisfed.org/series/DTWEXBGS",
+        "rights_url": "https://fred.stlouisfed.org/series/DTWEXBGS",
+        "rights_label": "Public Domain: Citation Requested",
+        "citation": "Board of Governors of the Federal Reserve System (US), Nominal Broad U.S. Dollar Index (DTWEXBGS), retrieved from FRED, Federal Reserve Bank of St. Louis."
+      },
+      "fetch": { "kind": "fred", "series_id": "DTWEXBGS" },
+      "history_start": "2006-01-02",
+      "history_end": null,
+      "vintage_support": "alfred",
+      "publication_policy": "public_series",
+      "publication_scope": { "raw": true, "derived": true, "chart": true },
+      "checked_at": "2026-12-26",
+      "measurement_type": "ratio",
+      "measures_what": "미국의 주요 26개 교역국 통화 바스켓 대비 달러의 무역가중 명목 지수(2006년 1월 = 100). ICE 달러인덱스(DXY, 6개 통화 기준)와 통화 구성·수준이 다르다.",
+      "plain_summary": "주요 교역국 통화 전반에 견준 미국 달러의 상대 가치 (2006년 1월=100)",
+      "unit_example": "120.00이면 2006년 1월 평균(100)보다 교역국 통화 바스켓 대비 달러 가치가 약 20% 높다는 뜻이다.",
+      "interpretation_limits": [
+        "시중에서 흔히 인용하는 ICE 달러인덱스(DXY, 6개 통화 기준)와 구성·기준치가 달라 숫자를 직접 비교하지 않는다.",
+        "연준 H.10 주간 일괄 발표(월요일 오후) 기준이라 직전 주 금요일까지 값이 시차를 두고 반영된다.",
+        "달러 강세의 배경이 미국 경기 강세인지, 안전자산 선호인지 이 지수 하나로는 구분할 수 없다."
+      ],
+      "common_misreadings": [
+        "연준 광의 달러인덱스(DTWEXBGS) 수치를 ICE 달러인덱스(DXY) 기준선(예: 100·105)에 그대로 대입해 읽는다.",
+        "달러 상승을 곧바로 위험자산 하락으로 단정한다."
+      ],
+      "pair_with_indicators": ["dgs10", "dfii10", "dexkous"],
+      "unit": "지수",
+      "diff_unit": "%",
+      "value_decimals": 2,
+      "formula_spec": null,
+      "risk_direction": "context_dependent",
+      "reference_gauge": {
+        "min": 100.0,
+        "max": 135.0,
+        "ticks": [
+          { "at": 115.0, "label": "115" },
+          { "at": 125.0, "label": "125" }
+        ],
+        "note": "장기 참고 눈금(100~135, 2006년 1월=100). ICE DXY가 아닌 연준 광의 지수 기준이며 5년 백분위와 함께 본다."
+      },
+      "release": { "kind": "weekly_batch_monday", "local_time": "15:30", "tz": "America/Chicago", "pending_window_hours": 24, "grace_hours": 48 },
+      "release_example": "연준 H.10 통계는 매주 월요일 오후 4:15(미 동부, 한국 시각 화요일 새벽)에 직전 주(월~금) 일별 값을 일괄 발표한다.",
       "required_for_alerts": false
     },
     {
@@ -655,7 +744,7 @@
       "unit_example": "1,450원 = 1달러.",
       "interpretation_limits": ["ECOS 매매기준율과 관측 시점·기준이 달라 결측 대체로 섞지 않는다.", "주 단위 일괄 발표라 당일 값이 없을 수 있다."],
       "common_misreadings": ["ECOS 환율과 같은 값으로 취급한다."],
-      "pair_with_indicators": ["kr_semis_exports_monthly"],
+      "pair_with_indicators": ["dtwexbgs", "kr_semis_exports_monthly"],
       "unit": "원",
       "diff_unit": "원",
       "value_decimals": 2,
