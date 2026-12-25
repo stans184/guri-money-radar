@@ -11,7 +11,7 @@ import { Badge, Button, Card, Details, InsetList, RowLink, SectionTitle, Segment
 import { useApp } from '../lib/store'
 import { useNow, usePersistentUi } from '../lib/hooks'
 import { isDataCard, useSeries } from '../lib/useData'
-import { delta, onOrBefore, periodChange, periodStart, addDays, type Point } from '../lib/compute'
+import { delta, maPresetsFor, movingAverage, onOrBefore, periodChange, periodStart, addDays, type Point } from '../lib/compute'
 import { buildIndicatorBrief } from '../lib/aiBrief'
 import { formatDelta, formatKst, formatNumber, formatValue, MEASUREMENT_LABEL } from '../lib/format'
 import { PRECISION_LABEL, reasonLabel, RISK_DIRECTION_LABEL } from '../lib/status'
@@ -112,6 +112,8 @@ function DataView({ card, ind, summary, questionId }: { card: DataCard; ind: Cat
   const period = hasQueryPeriod ? linkPeriod : savedPeriod
   const setPeriod = hasQueryPeriod ? setLinkPeriod : setSavedPeriod
   const [selected, setSelected] = usePersistentUi<string | null>(`selected:${card.id}`, null)
+  const [showMa, setShowMa] = usePersistentUi<boolean>('chart_ma', false)
+  const [showRefLines, setShowRefLines] = usePersistentUi<boolean>('chart_ref_lines', true)
   const { points, loading, errors } = useSeries([card.id], summary.decision_at)
   const pts = points[card.id] ?? []
   const p = opts.includes(period) ? period : opts[0]
@@ -119,6 +121,24 @@ function DataView({ card, ind, summary, questionId }: { card: DataCard; ind: Cat
   // 목표일에 관측이 없으면 비교에 사용한 직전 관측일도 차트와 복사문에 포함한다.
   const start = change?.startDate
   const visible = useMemo(() => (start ? pts.filter((x) => x.date >= start) : pts), [pts, start])
+  const maPresets = useMemo(() => maPresetsFor(card.frequency), [card.frequency])
+  const { chartSeries, missingMas } = useMemo(() => {
+    const base = [{ id: card.id, name: card.short_name ?? card.name, unit: card.unit, decimals: card.value_decimals, points: visible }]
+    if (!showMa || !maPresets.length) return { chartSeries: base, missingMas: [] as string[] }
+    const maColors = ['#c93400', '#1e7b34']
+    const missing: string[] = []
+    const extras = maPresets.flatMap((preset, idx) => {
+      const fullMa = movingAverage(pts, preset.window)
+      const sliced = start ? fullMa.filter((x) => x.date >= start) : fullMa
+      if (!sliced.length) {
+        missing.push(preset.label)
+        return []
+      }
+      return [{ id: `${card.id}_ma_${preset.window}`, name: preset.label, unit: card.unit, decimals: card.value_decimals, points: sliced, dashed: true, color: maColors[idx % maColors.length] }]
+    })
+    return { chartSeries: [...base, ...extras], missingMas: missing }
+  }, [card, visible, showMa, maPresets, pts, start])
+  const refTicks = ind.reference_gauge?.ticks ?? []
   const questions = b.cases.indicator_questions.filter((q) => q.indicator_id === card.id)
   const sharedQ = questions.find((q) => q.id === (questionId ?? sp.get('q')))
   const selectedVisible = selected && visible.some((x) => x.date === selected) ? selected : null
@@ -177,6 +197,31 @@ function DataView({ card, ind, summary, questionId }: { card: DataCard; ind: Cat
           <h2 className="text-[1.0625rem] font-semibold">차트</h2>
           <Segmented label="기간" value={p} onChange={setPeriod} options={opts.map((o) => ({ value: o, label: PERIOD_LABEL[o] }))} />
         </div>
+        {(maPresets.length > 0 || refTicks.length > 0) && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            {maPresets.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={showMa}
+                onClick={() => setShowMa(!showMa)}
+                className={`tap press-dim inline-flex min-h-[36px] items-center rounded-full px-3 text-xs font-semibold transition-colors ${showMa ? 'bg-accent-soft text-accent' : 'bg-fill text-muted'}`}
+              >
+                이동평균 ({maPresets.map((m) => m.label).join('·')})
+              </button>
+            )}
+            {refTicks.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={showRefLines}
+                onClick={() => setShowRefLines(!showRefLines)}
+                className={`tap press-dim inline-flex min-h-[36px] items-center rounded-full px-3 text-xs font-semibold transition-colors ${showRefLines ? 'bg-accent-soft text-accent' : 'bg-fill text-muted'}`}
+              >
+                참고 기준선 ({refTicks.map((t) => t.label).join('·')})
+              </button>
+            )}
+            {showMa && missingMas.length > 0 && <span className="text-xs text-muted">{missingMas.join('·')}: 이력 부족으로 미표시</span>}
+          </div>
+        )}
         {loading ? (
           <div className="h-[230px] animate-pulse rounded-xl bg-raised" />
         ) : errors[card.id] ? (
@@ -185,10 +230,11 @@ function DataView({ card, ind, summary, questionId }: { card: DataCard; ind: Cat
           <Suspense fallback={<div className="h-[230px] rounded-xl bg-raised" />}>
             <LineChart
               title={card.name}
-              series={[{ id: card.id, name: card.short_name ?? card.name, unit: card.unit, decimals: card.value_decimals, points: visible }]}
+              series={chartSeries}
               selected={selectedVisible}
               onSelect={setSelected}
               compareDates={change ? [change.startDate, change.endDate] : []}
+              referenceLines={showRefLines && refTicks.length ? refTicks : undefined}
             />
           </Suspense>
         )}

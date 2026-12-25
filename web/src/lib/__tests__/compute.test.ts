@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { additiveDecomposition, delta, periodChange, selectAsOf } from '../compute'
+import { additiveDecomposition, delta, maPresetsFor, movingAverage, periodChange, selectAsOf } from '../compute'
 import { formatKst } from '../format'
 import type { SeriesRow } from '../types'
 
@@ -55,5 +55,25 @@ describe('client compute rules', () => {
 
   it('formats KST midnight as 00:xx rather than 24:xx', () => {
     expect(formatKst('2026-12-20T00:15:00+09:00')).toBe('2026-12-20 00:15 KST')
+  })
+
+  it('computes simple moving average without fabricating early points when history is short', () => {
+    const pts = selectAsOf(
+      [
+        ['2099-01-01', 10, '2099-01-02T00:00:00Z', 0],
+        ['2099-01-02', 20, '2099-01-03T00:00:00Z', 0],
+        ['2099-01-03', 30, '2099-01-04T00:00:00Z', 0],
+        ['2099-01-04', 40, '2099-01-05T00:00:00Z', 0],
+      ],
+      '2099-01-10T00:00:00Z',
+    )
+    expect(movingAverage(pts, 5)).toEqual([])
+    const ma3 = movingAverage(pts, 3)
+    expect(ma3.map((p) => [p.date, p.value])).toEqual([
+      ['2099-01-03', 20],
+      ['2099-01-04', 30],
+    ])
+    expect(maPresetsFor('daily').map((p) => p.window)).toEqual([20, 200])
+    expect(maPresetsFor('weekly').map((p) => p.window)).toEqual([4, 20])
   })
 })

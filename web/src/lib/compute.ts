@@ -151,3 +151,25 @@ export function additiveDecomposition(total: number | null, parts: (number | nul
   const sum = parts.reduce<number>((a, b) => a + (b as number), 0)
   return { total, parts: parts as number[], sum: round(sum, 4), residual: round(total - sum, 4) }
 }
+
+/** 단순 이동평균(SMA). 관측치가 window 미만이면 빈 배열을 돌려준다 (추정·보간 없음). */
+export function movingAverage(points: Point[], window: number): Point[] {
+  if (window < 2 || points.length < window) return []
+  const out: Point[] = []
+  let sum = 0
+  for (let i = 0; i < points.length; i++) {
+    sum += points[i].value
+    if (i >= window) sum -= points[i - window].value
+    if (i >= window - 1) {
+      out.push({ ...points[i], value: round(sum / window, 6), revised: false })
+    }
+  }
+  return out
+}
+
+export function maPresetsFor(freq: string): { window: number; label: string }[] {
+  if (freq === 'daily') return [{ window: 20, label: '20일선' }, { window: 200, label: '200일선' }]
+  if (freq === 'weekly') return [{ window: 4, label: '4주선' }, { window: 20, label: '20주선' }]
+  if (freq === 'monthly') return [{ window: 3, label: '3개월선' }, { window: 12, label: '12개월선' }]
+  return []
+}

@@ -7,12 +7,13 @@ import { evaluateMacroChecklist, MACRO_PILLAR_IDS, MACRO_RESTRICTED_LINK_IDS } f
 import { checksAt, DOMAIN_LABEL, reasonLabel, scheduleOf, SCHEDULE_LABEL } from './status'
 import type { Catalog, CatalogIndicator, DataCard, IndicatorCard, PartialCard, RiskDirection, Summary } from './types'
 
-export type AiFocus = 'understand' | 'causes' | 'history'
+export type AiFocus = 'understand' | 'causes' | 'history' | 'perspectives'
 
 export const FOCUS_LABEL: Record<AiFocus, string> = {
   understand: '흐름 이해',
   causes: '원인 찾기',
   history: '과거 비교',
+  perspectives: '다중 관점',
 }
 
 const RISK_LABEL: Record<RiskDirection, string> = {
@@ -45,6 +46,13 @@ function focusAsks(focus: AiFocus, subject: string): string[] {
       '그때와 지금의 같은 점과 다른 점을 비교해 주세요.',
       '그때 이후 실제로 어떤 일이 있었는지 알려 주세요. 단, 이번에도 같을 것이라고 단정하지 말아 주세요.',
       '비교할 때 주의할 점(자료 정의 변경, 시장 구조 변화 등)을 알려 주세요.',
+    ]
+  if (focus === 'perspectives')
+    return [
+      `${subject}를 네 가지 관점(① 추세·방향, ② 과거 범위 대비 위치, ③ 수급·포지션·유동성, ④ 거시·신용·고용 리스크)으로 나누어 각각 어떻게 읽히는지 정리해 주세요.`,
+      '네 관점이 같은 방향을 가리키는 부분과 서로 엇갈리는 부분을 분명히 구분해 주세요.',
+      '관점이 엇갈릴 때 성급히 결론 내리지 않으려면 다음에 추가로 확인해야 할 자료가 무엇인지 알려 주세요.',
+      '각 관점에서 빠지기 쉬운 대표적인 오독이나 착시를 한 가지씩 짚어 주세요.',
     ]
   return [
     `${subject}에서 이 지표가 어떻게 움직였는지 쉬운 말로 설명해 주세요.`,
@@ -172,6 +180,9 @@ function indicatorInfoLines(ind: CatalogIndicator): string[] {
   if (ind.source.rights_label) lines.push(`- 이용 조건: ${ind.source.rights_label}`)
   if (ind.formula_spec) lines.push(`- 산식: ${ind.formula_spec}`)
   if (ind.unit_example) lines.push(`- 단위 예시: ${ind.unit_example}`)
+  if (ind.reference_gauge?.ticks.length) {
+    lines.push(`- 참고 기준선: ${ind.reference_gauge.ticks.map((t) => t.label).join(' · ')}${ind.reference_gauge.note ? ` (${ind.reference_gauge.note})` : ''}`)
+  }
   lines.push(`- 해석 방향(참고): ${RISK_LABEL[ind.risk_direction] ?? ind.risk_direction}`)
   return lines
 }

@@ -131,12 +131,30 @@ describe('buildIndicatorBrief', () => {
   })
 
   it('always asks the AI not to give buy/sell advice or certain causes', () => {
-    for (const focus of ['understand', 'causes', 'history'] as const) {
+    for (const focus of ['understand', 'causes', 'history', 'perspectives'] as const) {
       const text = buildIndicatorBrief({ ind: catalog.indicators[0], card: dataCard, catalog, cards: [dataCard], summary, focus, points: pts(10) })
       expect(text).toContain('매수·매도 추천, 가격·금리 예측, 투자 판단은 하지 말아 주세요.')
       expect(text).toContain('원인을 단정하지 말고')
       expect(text).not.toMatch(/매수하세요|매도하세요|사세요|파세요/)
     }
+  })
+
+  it('includes multi-perspective prompt and reference gauge ticks when provided', () => {
+    const withGauge = ind('dgs10', {
+      reference_gauge: { min: 2.5, max: 6.0, ticks: [{ at: 4.5, label: '4.5%' }, { at: 5.0, label: '5.0%' }], note: '참고 눈금' },
+    })
+    const text = buildIndicatorBrief({
+      ind: withGauge,
+      card: dataCard,
+      catalog: { ...catalog, indicators: [withGauge] },
+      cards: [dataCard],
+      summary,
+      focus: 'perspectives',
+      points: pts(10),
+    })
+    expect(text).toContain('부탁드리는 것 (다중 관점)')
+    expect(text).toContain('네 가지 관점')
+    expect(text).toContain('참고 기준선: 4.5% · 5.0%')
   })
 
   it('never puts values for a link-only indicator, only the source link', () => {

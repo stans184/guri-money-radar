@@ -41,11 +41,17 @@ function cssVar(name: string, fallback: string): string {
   return v || fallback
 }
 
+export interface ChartReferenceLine {
+  at: number
+  label: string
+}
+
 export default function LineChart({
   series,
   selected,
   onSelect,
   compareDates,
+  referenceLines,
   hideAfter,
   height = 230,
   title,
@@ -54,6 +60,7 @@ export default function LineChart({
   selected: string | null
   onSelect: (date: string) => void
   compareDates?: (string | null)[]
+  referenceLines?: ChartReferenceLine[]
   hideAfter?: string | null
   height?: number
   title: string
@@ -128,8 +135,14 @@ export default function LineChart({
     const PALETTE = palette()
     const markLines = [
       ...(compareDates ?? []).filter(Boolean).map((d) => ({ xAxis: d as string, lineStyle: { color: ink, type: 'dashed' as const, width: 1 }, label: { show: false } })),
+      ...(referenceLines ?? []).map((r) => ({
+        yAxis: r.at,
+        lineStyle: { color: ink, type: 'dashed' as const, width: 1, opacity: 0.75 },
+        label: { show: true, position: 'insideEndTop' as const, formatter: r.label, color: ink, fontSize: 10 },
+      })),
       ...(selected ? [{ xAxis: selected, lineStyle: { color: accent, width: 2, type: 'solid' as const }, label: { show: false } }] : []),
     ]
+    const solidCount = visible.filter((s) => !s.dashed).length
     c.setOption(
       {
         animation: false,
@@ -139,12 +152,12 @@ export default function LineChart({
         series: visible.map((s, i) => ({
           name: s.name,
           type: 'line',
-          showSymbol: s.points.length < 60,
+          showSymbol: !s.dashed && s.points.length < 60,
           symbolSize: 5,
           sampling: 'lttb',
-          lineStyle: { width: 2, color: s.color ?? PALETTE[i % PALETTE.length], type: s.dashed ? 'dashed' : 'solid' },
+          lineStyle: { width: s.dashed ? 1.5 : 2, color: s.color ?? PALETTE[i % PALETTE.length], type: s.dashed ? 'dashed' : 'solid' },
           areaStyle:
-            visible.length === 1
+            i === 0 && solidCount === 1
               ? {
                   color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
                     { offset: 0, color: withAlpha(s.color ?? PALETTE[0], 0.22) },
@@ -163,7 +176,7 @@ export default function LineChart({
       },
       { notMerge: true },
     )
-  }, [visible, selected, compareDates, hideAfter, view, themeTick])
+  }, [visible, selected, compareDates, referenceLines, hideAfter, view, themeTick])
 
   const move = (step: number) => {
     if (!dates.length) return
@@ -181,7 +194,7 @@ export default function LineChart({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           {visible.map((s, i) => {
             const color = s.color ?? palette()[i % FALLBACK_PALETTE.length]
             return (
@@ -195,6 +208,11 @@ export default function LineChart({
               </span>
             )
           })}
+          {primary.length > 0 && (
+            <span className="num text-muted">
+              {primary[0].date} ~ {primary[primary.length - 1].date} · {primary.length}개
+            </span>
+          )}
         </div>
         <Segmented
           label={`${title} 보기 방식`}

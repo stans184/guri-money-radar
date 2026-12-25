@@ -132,7 +132,7 @@ function Today() {
         onClose={() => setMacroAskOpen(false)}
         build={buildMacro}
         question="금리·달러·금융환경·고용 네 축이 같은 방향을 가리키나요, 서로 엇갈리는 신호가 있나요?"
-        initialFocus="understand"
+        initialFocus="perspectives"
         title="거시 환경 4축 AI로 알아보기"
       />
     </div>
